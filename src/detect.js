@@ -51,7 +51,9 @@ const WP_SENSOR_SETTING =
 const wpAreaOf = (hass, id) => {
   const e = hass.entities?.[id];
   if (!e) return null;
-  return e.area_id || hass.devices?.[e.device_id]?.area_id || null;
+  // A child device (Home Assistant 2026.12) without an area of its own: its parent's
+  const dev = hass.devices?.[e.device_id];
+  return e.area_id || dev?.area_id || hass.devices?.[dev?.parent_device_id]?.area_id || null;
 };
 const wpName = (hass, id) => hass.states?.[id]?.attributes?.friendly_name || hass.entities?.[id]?.name || id;
 
