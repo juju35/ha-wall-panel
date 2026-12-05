@@ -43,7 +43,9 @@ const pageHtml = (theme, w, h) => `<!doctype html><html><head><meta charset="utf
   #root { width: ${w}px; height: ${h}px; }
 </style></head><body><div id="root"></div></body></html>`;
 
-export const launch = () => chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+// --disable-partial-raster: whole tiles are repainted, so anti-aliased edges never depend on the frames drawn before.
+export const launch = () =>
+  chromium.launch({ args: ["--disable-partial-raster"], ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}) });
 
 // A light shot and its dark twin.
 export const pair = (file, extra = {}) => [
