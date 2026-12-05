@@ -36,17 +36,17 @@ const encode = (dir, out) => {
   console.log(`${out}${same ? " (unchanged)" : ""}`);
 };
 
-// Steps every CSS animation (shadow roots included) to `frac` of its own cycle.
+// Steps every CSS animation (shadow roots included) to `frac` of its own cycle. Collected from the document and every
+// shadow root: a root's getAnimations() includes the animations of ::before / ::after, which Element.getAnimations()
+// leaves out (they kept running during the capture).
 const step = (page, frac) =>
   page.evaluate((f) => {
-    const walk = (node, out) => {
-      for (const el of node.querySelectorAll("*")) {
-        out.push(...el.getAnimations());
-        if (el.shadowRoot) walk(el.shadowRoot, out);
-      }
+    const walk = (root, out) => {
+      for (const a of root.getAnimations()) out.add(a);
+      for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot, out);
       return out;
     };
-    for (const a of walk(document, [])) {
+    for (const a of walk(document, new Set())) {
       a.pause();
       const d = a.effect.getComputedTiming().duration;
       if (Number.isFinite(d) && d > 0) a.currentTime = (3 + f) * d;
