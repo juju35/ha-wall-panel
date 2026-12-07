@@ -11,6 +11,7 @@ const AREAS = [
   ["bathroom", "Bathroom"],
   ["entrance", "Entrance"],
   ["office", "Office"],
+  ["garage", "Garage"],
 ];
 // [entity_id, area, state, attributes, device]
 const E = [
@@ -65,6 +66,7 @@ const E = [
   ["light.entrance", "entrance", "on", { friendly_name: "Entrance light", supported_color_modes: ["onoff"] }],
   ["binary_sensor.entrance_motion", "entrance", "on", { friendly_name: "Motion", device_class: "motion" }],
   ["camera.entrance_doorbell", "entrance", "idle", { friendly_name: "Doorbell camera" }],
+  ["binary_sensor.mailbox", "entrance", "on", { friendly_name: "Mailbox", device_class: "opening" }],
 
   ["light.office_desk_lamp", "office", "on", { friendly_name: "Desk lamp", supported_color_modes: ["onoff"] }],
   ["switch.office_pc_plug", "office", "on", { friendly_name: "PC plug", device_class: "outlet" }, "pcplug"],
@@ -74,7 +76,20 @@ const E = [
   ["fan.office_purifier", "office", "off", { friendly_name: "Air purifier", supported_features: 1 }],
   ["sensor.office_co2", "office", "1120", { device_class: "carbon_dioxide", unit_of_measurement: "ppm" }],
   ["sensor.office_temperature", "office", "21.6", { device_class: "temperature", unit_of_measurement: "°C" }],
+  ["sensor.office_printer_status", "office", "printing", { friendly_name: "Printer" }, "printer"],
+
+  ["sensor.wallbox_status", "garage", "charging", { friendly_name: "Wallbox status" }, "wallbox"],
+  ["switch.wallbox_charging", "garage", "on", { friendly_name: "Wallbox charging" }, "wallbox"],
+  ["cover.garage_door", "garage", "closed", { friendly_name: "Garage door", device_class: "garage", current_position: 0, supported_features: 15 }],
+  ["switch.garage_sump_pump", "garage", "off", { friendly_name: "Sump pump" }],
+  ["light.garage", "garage", "off", { friendly_name: "Garage light", supported_color_modes: ["onoff"] }],
 ];
+// The integrations and models of some devices (the pictures and the kinds follow them).
+const DEVICES = {
+  wallbox: { platform: "easee", name: "Wallbox", manufacturer: "Easee", model: "Charge" },
+  printer: { platform: "ipp", name: "Printer", manufacturer: "HP", model: "OfficeJet Pro 9010" },
+  dishwasher: { platform: "home_connect", name: "Dishwasher" },
+};
 
 export const hass = {
   language: "en",
@@ -89,8 +104,9 @@ export const hass = {
 };
 for (const [id, area, state, attrs, device] of E) {
   hass.states[id] = st(id, state, attrs);
-  hass.entities[id] = { entity_id: id, area_id: area, device_id: device };
-  if (device) hass.devices[device] = { area_id: area || E.find((e) => e[4] === device && e[1])?.[1] };
+  const { platform, ...dev } = DEVICES[device] || {};
+  hass.entities[id] = { entity_id: id, area_id: area, device_id: device, ...(platform ? { platform } : {}) };
+  if (device) hass.devices[device] = { ...dev, area_id: area || E.find((e) => e[4] === device && e[1])?.[1] };
 }
 
 // Run directly: render the stills (animations.mjs imports the mock home only).
@@ -109,5 +125,12 @@ const shots = [
   ...pair("detail-cover", { ...SQ, room: "living_room", popup: ["detail", "cover.living_room_shutters"] }),
   ...pair("detail-climate", { ...SQ, room: "bedroom", popup: ["detail", "climate.bedroom"] }),
   ...pair("customize", { ...SQ, room: "living_room", popup: ["edit", "switch.living_room_tv_plug"] }),
+  ...pair("square-garage", { ...SQ, room: "garage" }),
+  ...pair("detail-light", { ...SQ, room: "living_room", popup: ["detail", "light.living_room_floor_lamp"] }),
+  ...pair("detail-lock", { ...SQ, room: "entrance", popup: ["detail", "lock.front_door"] }),
+  ...pair("detail-dishwasher", { ...SQ, room: "kitchen", popup: ["detail", "sensor.dishwasher_operation_state"] }),
+  ...pair("detail-charger", { ...SQ, room: "garage", popup: ["detail", "sensor.wallbox_status"] }),
+  ...pair("room-settings", { ...SQ, room: "living_room", popup: ["room", "living_room"] }),
+  ...pair("setup", { ...SQ, popup: ["setup", "setup"] }),
 ];
 if (direct) await shoot({ shots, hass });

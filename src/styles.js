@@ -123,11 +123,19 @@ ha-icon { display: inline-flex; }
 .hc.t-warm, .hc.t-ok, .hc.t-open { color: var(--t); background: color-mix(in srgb, var(--t) 12%, transparent); }
 .hact { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600;
   cursor: pointer; color: var(--acc); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 55%, transparent); background: color-mix(in srgb, var(--acc) 6%, transparent); --mdc-icon-size: 20px; }
+.hpic { flex: none; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; width: 72px; padding: 6px 0; }
+.hpic .pic { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 3px 5px rgba(0,0,0,.16)); }
+.hpic .pic.hang { object-position: center top; }
+.hpic .pic.k-scene { object-fit: cover; border-radius: 12px; filter: none; }
+.hpic.art { align-items: center; }
+.hpic.art .pic { height: auto; max-height: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 12px; }
 .hero.tall { grid-column: 1; grid-row: span 3; flex-direction: column; align-items: flex-start; justify-content: center; gap: 10px; padding: 14px; }
 .hero.tall .hchips { flex-direction: row; flex-wrap: wrap; align-items: flex-start; margin-top: 6px; }
 .hero.tall .hv { font-size: 38px; white-space: normal; }
 .hero.tall .hv.words { font-size: 22px; line-height: 1.2; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; }
 .hero.tall .hl { white-space: normal; }
+.hero.tall .hpic { width: 100%; height: 42%; max-height: 160px; padding: 0; order: -1; align-self: center; }
+.hero.tall .hpic.art .pic { width: auto; }
 
 /* Room dock (bottom) and rail (left) */
 .nav { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; background: var(--card); }
@@ -181,6 +189,22 @@ ha-icon { display: inline-flex; }
   border-radius: 22px; box-shadow: 0 18px 40px rgba(10,16,28,.30), 0 0 0 1px var(--line); padding: 14px; display: flex; flex-direction: column; gap: 10px; }
 .scr.landscape .sheet { left: 50%; right: auto; width: min(480px, calc(100% - 20px)); transform: translateX(-50%); }
 .shead { display: flex; align-items: center; gap: 10px; }
+/* The illustrated head of the controls popup: the room's wall, its floor strip and the device at the right. */
+.sband { position: relative; flex: none; height: 90px; margin: -14px -14px 0; overflow: hidden; color: #1d2733; --bsub: #46566a; }
+.sband.night { color: #fff; --bsub: rgba(255,255,255,.8); }
+.sband .shead { position: absolute; left: 14px; right: 12px; top: 0; bottom: 10px; }
+.sband .sub { color: var(--bsub); }
+.sband .sbadge { background: rgba(255,255,255,.72); }
+.sband.night .sbadge { background: rgba(255,255,255,.14); color: color-mix(in srgb, var(--t) 70%, #fff); }
+.sband .round { background: rgba(255,255,255,.72); color: #46566a; }
+.sband.night .round { background: rgba(0,0,0,.32); color: #fff; }
+.sart { position: absolute; right: 64px; top: 6px; bottom: 10px; width: 42%; display: flex; justify-content: flex-end; pointer-events: none; }
+.sart .pic { height: 100%; max-width: 100%; object-fit: contain; object-position: right bottom; filter: drop-shadow(0 2px 3px rgba(0,0,0,.2)); }
+.sart .pic.hang { object-position: right top; }
+.sart.scene { right: 0; top: 0; width: 62%; -webkit-mask-image: linear-gradient(90deg, transparent, #000 30%); mask-image: linear-gradient(90deg, transparent, #000 30%); }
+.sart.scene .pic { width: 100%; object-fit: cover; filter: none; }
+.sband .stt { flex: 0 1 auto; max-width: calc(58% - 50px); }
+.sband .round { margin-left: auto; }
 .sbadge { flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--t); background: color-mix(in srgb, var(--t) 15%, transparent); }
 .stt { flex: 1; min-width: 0; }
 .stt .nm { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -206,7 +230,7 @@ ha-icon { display: inline-flex; }
 .field { display: flex; align-items: center; gap: 10px; }
 .field.col { flex-direction: column; align-items: stretch; }
 .field > .seg, .field > .pcs { flex: 1; min-width: 0; }
-.flabel { flex: none; width: 52px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--sub); }
+.flabel { flex: none; min-width: 52px; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--sub); }
 .field.col .flabel { width: auto; }
 .pcs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .pcs.wrap { flex-wrap: wrap; overflow: visible; }
@@ -240,6 +264,20 @@ ha-icon { display: inline-flex; }
 .sw:checked { background: var(--acc); }
 .sw:checked::after { transform: translateX(18px); }
 .efoot { display: flex; align-items: center; gap: 8px; }
+/* Room settings and the setup screen */
+.ehead > .sbadge { margin-top: 2px; }
+.swr .round { width: 44px; height: 44px; }
+.round:disabled { opacity: .35; cursor: default; }
+.flabel.wide { width: auto; padding-top: 4px; }
+.slist { display: flex; flex-direction: column; border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); }
+.srow { display: flex; align-items: center; gap: 8px; min-height: 56px; padding: 6px 8px 6px 10px; }
+.srow + .srow { border-top: 1px solid var(--line); }
+.srow .sbadge { width: 36px; height: 36px; }
+.stx { all: unset; box-sizing: border-box; flex: 1; min-width: 0; min-height: 44px; display: flex; flex-direction: column; justify-content: center; cursor: pointer; }
+.srow.off .stx { cursor: default; }
+.stx .nm { font-size: 15px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.stx .meta { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.srow.off { opacity: .8; }
 .efoot .meta { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .efoot .sp { flex: 1; }
 .link { all: unset; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--acc); cursor: pointer; --mdc-icon-size: 18px; }

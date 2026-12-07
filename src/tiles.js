@@ -21,6 +21,8 @@ const WP_CONTACT_ICONS = {
 const wpIcon = (hass, t, st) => {
   const own = st?.attributes?.icon || hass.entities?.[t.id]?.icon;
   if (own) return own;
+  // What the device is (a floor lamp, a coffee machine on a plug, a dishwasher…): its own card's icon.
+  if (t.sub?.icon) return t.sub.icon;
   const on = st && !["off", "closed", "locked", "idle", "standby", "docked", "disarmed", "unavailable", "unknown"].includes(st.state);
   const dc = st?.attributes?.device_class;
   switch (t.kind) {
@@ -54,6 +56,14 @@ const wpIcon = (hass, t, st) => {
       return "mdi:robot-mower";
     case "camera":
       return "mdi:cctv";
+    case "ev_charger":
+      return "mdi:ev-station";
+    case "pump":
+      return "mdi:pump";
+    case "printer":
+      return "mdi:printer";
+    case "mailbox":
+      return st?.state === "on" ? "mdi:mailbox-up-outline" : "mdi:mailbox-outline";
     case "contact": {
       const pair = WP_CONTACT_ICONS[dc] || WP_CONTACT_ICONS.door;
       return pair[st?.state === "on" ? 1 : 0];
@@ -136,6 +146,7 @@ const wpTileView = (hass, lang, t) => {
       break;
     case "plug":
     case "switch":
+    case "pump":
       if (s === "on") {
         view.tone = "warm";
         if (t.power != null) view.state = `${view.state} · ${wpNum(lang, t.power, t.power < 10 ? 1 : 0)} W`;
@@ -162,6 +173,18 @@ const wpTileView = (hass, lang, t) => {
     case "appliance":
       view.tone = /^(off|inactive|ready|idle|finished|standby)$/i.test(s) ? "idle" : "warm";
       break;
+    case "ev_charger": {
+      const ev = WP_KINDS.evStateOf(s);
+      view.tone = { charging: "open", waiting: "warm", done: "ok", error: "alert" }[ev] || "idle";
+      break;
+    }
+    case "printer":
+      view.tone = /error|fault|jam|stopped|offline/i.test(s) ? "alert" : /print|prepar|heat|busy|processing|warming/i.test(s) && !/idle|ready/i.test(s) ? "open" : "idle";
+      break;
+    case "mailbox":
+      view.tone = s === "on" ? "warm" : "idle";
+      view.state = wpT(lang, s === "on" ? "mail_in" : "no_mail");
+      break;
     default:
       break;
   }
@@ -170,5 +193,5 @@ const wpTileView = (hass, lang, t) => {
 };
 
 // The tap: a toggle for what simply switches, the detail popup for the rest (null), a scene runs.
-const WP_TOGGLE = new Set(["light", "plug", "switch", "fan"]);
+const WP_TOGGLE = new Set(["light", "plug", "switch", "fan", "pump"]);
 const wpTapAction = (t) => (t.kind === "scene" ? "scene" : WP_TOGGLE.has(t.kind) ? "toggle" : "detail");

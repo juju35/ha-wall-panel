@@ -109,6 +109,8 @@ class WallPanelCard extends HTMLElement {
     if (!config || typeof config !== "object") throw new Error("wall-panel-card: invalid configuration");
     this._config = { ...WP_DEFAULTS, ...config, rooms: config.rooms || {} };
     this._rooms = this._config.rooms;
+    // areas / exclude_areas as changed from the panel (room settings, setup screen); null takes the option out.
+    this._over = {};
     this._parts = {};
     if (this.shadowRoot) this._render(true);
   }
@@ -134,9 +136,9 @@ class WallPanelCard extends HTMLElement {
   }
   _watchedFor(hass) {
     const w = this._watch;
-    if (w && w.entities === hass.entities && w.devices === hass.devices && w.areas === hass.areas && w.rooms === this._rooms && w.config === this._config) return w.set;
+    if (w && w.entities === hass.entities && w.devices === hass.devices && w.areas === hass.areas && w.rooms === this._rooms && w.over === this._over && w.config === this._config) return w.set;
     const set = wpWatched(hass, this._roomList(), this._cfg());
-    this._watch = { entities: hass.entities, devices: hass.devices, areas: hass.areas, rooms: this._rooms, config: this._config, set };
+    this._watch = { entities: hass.entities, devices: hass.devices, areas: hass.areas, rooms: this._rooms, over: this._over, config: this._config, set };
     return set;
   }
 
@@ -161,6 +163,7 @@ class WallPanelCard extends HTMLElement {
       else this._fit();
     });
     this._ro.observe(this);
+    WP_PANELS.add(this);
     this._tick();
     this._applyKiosk(true);
     this._resetIdle();
@@ -168,6 +171,7 @@ class WallPanelCard extends HTMLElement {
   }
 
   disconnectedCallback() {
+    WP_PANELS.delete(this);
     this._ro?.disconnect();
     clearTimeout(this._clock);
     clearTimeout(this._idle);
@@ -209,7 +213,12 @@ class WallPanelCard extends HTMLElement {
     return wpLang(this._hass, this._config);
   }
   _cfg() {
-    return { ...this._config, rooms: this._rooms };
+    const cfg = { ...this._config, rooms: this._rooms };
+    for (const [k, v] of Object.entries(this._over || {})) {
+      if (v == null) delete cfg[k];
+      else cfg[k] = v;
+    }
+    return cfg;
   }
   _roomList() {
     return wpRooms(this._hass, this._cfg());
@@ -258,6 +267,7 @@ class WallPanelCard extends HTMLElement {
     const rooms = this._roomList();
     if (this._room !== "home" && !rooms.some((r) => r.id === this._room)) this._room = "home";
     const night = this._config.illustration_theme === "night" || (this._config.illustration_theme !== "day" && !!hass.themes?.darkMode);
+    this._night = night;
     const scr = root.querySelector(".scr");
     const layout = wpLayoutFor(this._config.device, this.clientWidth, this.clientHeight);
     const nav = wpNavFor(this._config.navigation, layout);
@@ -340,7 +350,7 @@ class WallPanelCard extends HTMLElement {
         tone: sc.tone,
       });
       const hero = wpPickHero(hass, room, data, cfg);
-      const heroView = wpHeroView(hass, lang, room, data, hero);
+      const heroView = wpHeroView(hass, lang, room, data, hero, { pic: (t) => this._picture(t, night) });
       const tiles = data.tiles.filter((t) => !(hero?.id && t.id === hero.id && hero.type === "entity"));
       const tall = layout === "landscape";
       const cols = wide ? 4 : layout === "landscape" ? 3 : 2;
@@ -471,6 +481,26 @@ class WallPanelCard extends HTMLElement {
     if (title.scrollWidth > title.clientWidth + 1) b.setAttribute("data-wrap", "");
   }
 
+  // The picture of a tile's device (pictures.js), drawn again only when its state (or a grouped one's), the theme or the
+  // animations setting changed: the hero and the popup ask for it on every redraw.
+  _picture(t, night) {
+    const animate = this._config.animations !== false && !globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    const ids = [t.id, ...(t.group || [])];
+    const states = ids.map((id) => this._hass.states[id]);
+    const c = (this._pics ||= new Map()).get(t.id);
+    if (c && c.night === night && c.animate === animate && c.kind === t.kind && c.power === t.power && c.states.length === states.length && c.states.every((x, i) => x === states[i]))
+      return c.pic;
+    const pic = wpPicture(this._hass, t, { night, animate });
+    this._pics.set(t.id, { night, animate, kind: t.kind, power: t.power, states, pic });
+    return pic;
+  }
+
+  // The pictures just arrived (kinds.js): the hero and an open popup get theirs.
+  _picturesIn() {
+    this._pics = null;
+    if (this._hass && this._config && this.shadowRoot) this._render();
+  }
+
   // ── Popups ──
   _renderPopup() {
     const root = this.shadowRoot;
@@ -478,10 +508,11 @@ class WallPanelCard extends HTMLElement {
     const p = this._popup;
     const ctx = this._ctx;
     let html = "";
-    if (p && this._room !== "home" && ctx) {
+    if (p && (p.kind === "room" || p.kind === "setup")) html = this._settingsHtml(p);
+    else if (p && this._room !== "home" && ctx) {
       const t = ctx.data.tiles.find((x) => x.id === p.id) || this._tileFor(p.id, ctx);
       if (!t || !this._hass.states[p.id]) this._popup = null;
-      else if (p.kind === "detail") html = wpDetailHtml(this._hass, this._lang(), t, ctx.room);
+      else if (p.kind === "detail") html = wpDetailHtml(this._hass, this._lang(), t, ctx.room, { pic: this._picture(t, this._night), night: this._night });
       else
         html = wpEditHtml(this._hass, this._lang(), t, {
           ...ctx,
@@ -502,6 +533,31 @@ class WallPanelCard extends HTMLElement {
       globalThis.removeEventListener?.("keydown", this._escKey);
       this._escKey = null;
     }
+  }
+  // The room settings popup and the setup screen.
+  _settingsHtml(p) {
+    const hass = this._hass;
+    const lang = this._lang();
+    const cfg = this._cfg();
+    const rooms = this._roomList();
+    const note = { canSave: !!hass.user?.is_admin, yaml: p.yaml, status: p.status };
+    if (p.kind === "room") {
+      const room = rooms.find((r) => r.id === p.id);
+      if (!room) {
+        this._popup = null;
+        return "";
+      }
+      const area = hass.areas?.[room.id];
+      return wpRoomEditHtml(hass, lang, { ...note, room, rooms, config: cfg, data: wpRoomData(hass, room, cfg), guessed: wpGuessRoomType(hass, area) });
+    }
+    const datas = new Map(rooms.map((r) => [r.id, wpRoomData(hass, r, cfg)]));
+    const listed = new Set(rooms.map((r) => r.id));
+    const excluded = new Set(cfg.exclude_areas || []);
+    const left = Object.values(hass.areas || {})
+      .filter((a) => !listed.has(a.area_id))
+      .map((a) => ({ id: a.area_id, name: a.name || a.area_id, icon: a.icon || "mdi:texture-box", why: excluded.has(a.area_id) ? "left_excluded" : "left_empty" }))
+      .sort((a, b) => (a.why === b.why ? a.name.localeCompare(b.name) : a.why === "left_excluded" ? -1 : 1));
+    return wpSetupHtml(hass, lang, { ...note, rooms, datas, left });
   }
   _tileFor(id, ctx) {
     if (!this._hass.states[id]) return null;
@@ -535,6 +591,26 @@ class WallPanelCard extends HTMLElement {
   _moreInfo(id) {
     this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
   }
+  // A change of a room's settings (wpApplyRoomEdit), shown at once and saved.
+  async _roomEdit(roomId, edit) {
+    const cfg = this._cfg();
+    const order = this._roomList().map((r) => r.id);
+    const next = wpApplyRoomEdit({ rooms: this._rooms, areas: cfg.areas, exclude_areas: cfg.exclude_areas }, roomId, edit, order);
+    this._rooms = next.rooms;
+    this._over = { ...this._over, areas: next.areas, exclude_areas: next.exclude_areas };
+    // A room left out of the panel: back home, the popup on the setup screen.
+    if (edit.show === false) {
+      if (this._room === roomId) this._room = "home";
+      if (this._popup?.kind === "room") this._popup = { kind: "setup", id: "setup" };
+    }
+    this._render();
+    await this._save();
+  }
+  _openSettings(kind, id) {
+    this._popup = { kind, id };
+    this._renderPopup();
+  }
+
   async _edit(edit) {
     const p = this._popup;
     const ctx = this._ctx;
@@ -549,10 +625,12 @@ class WallPanelCard extends HTMLElement {
       if (moved) this._room = edit.move;
     }
     this._render();
-    await this._save(rooms);
+    await this._save();
   }
-  // Saves `rooms` to the dashboard (admins), else shows them as YAML to copy.
-  async _save(rooms) {
+  // Saves `rooms` (and `areas` / `exclude_areas` once changed here) to the dashboard (admins), else shows them as YAML.
+  async _save() {
+    const rooms = this._rooms;
+    const extra = { ...this._over };
     const hass = this._hass;
     const p = this._popup;
     const lang = this._lang();
@@ -562,19 +640,19 @@ class WallPanelCard extends HTMLElement {
         this._renderPopup();
       }
     };
-    if (!hass.user?.is_admin) return show({ yaml: wpYaml(rooms) });
+    if (!hass.user?.is_admin) return show({ yaml: wpYaml(rooms, extra) });
     clearTimeout(this._saveT);
     this._saveT = setTimeout(async () => {
       try {
         const url_path = wpDashboardPath();
         const current = await hass.callWS({ type: "lovelace/config", url_path });
-        const next = wpPatchLovelace(current, rooms);
-        if (!next) return show({ yaml: wpYaml(rooms) });
+        const next = wpPatchLovelace(current, rooms, extra);
+        if (!next) return show({ yaml: wpYaml(rooms, extra) });
         await hass.callWS({ type: "lovelace/config/save", url_path, config: next });
         show({ status: wpT(lang, "saved") });
       } catch (err) {
         console.warn("wall-panel-card: save failed", err);
-        show({ yaml: wpYaml(rooms) });
+        show({ yaml: wpYaml(rooms, extra) });
       }
     }, 500);
   }
@@ -582,7 +660,14 @@ class WallPanelCard extends HTMLElement {
   // ── Events (delegated) ──
   _wire(root) {
     let held = false;
-    const target = (e) => e.target.closest?.("[data-id], [data-hero]");
+    // What a press and hold opens: a tile's (or the hero's) controls, a room's settings (in the bar, on the home screen, its
+    // banner), the setup screen (the home banner, Home in the bar).
+    const target = (e) => e.target.closest?.("[data-id], [data-hero], .ni[data-room], .tile.room[data-room], .chip[data-room], .banner");
+    const hold = (el) => {
+      if (el.dataset.id || el.dataset.hero) return this._openPopup("detail", el.dataset.id || el.dataset.hero);
+      const room = el.dataset.room ?? (this._room === "home" ? "home" : this._room);
+      return room === "home" ? this._openSettings("setup", "setup") : this._openSettings("room", room);
+    };
     let woke = false;
     root.addEventListener("pointerdown", (e) => {
       // The screensaver's tap only wakes the screen: nothing under it runs (its click, if the browser still sends one
@@ -600,7 +685,7 @@ class WallPanelCard extends HTMLElement {
       if (!el || el.closest(".sheet")) return;
       this._hold = setTimeout(() => {
         held = true;
-        this._openPopup("detail", el.dataset.id || el.dataset.hero);
+        hold(el);
       }, WP_HOLD_MS);
     });
     const cancel = () => clearTimeout(this._hold);
@@ -613,7 +698,7 @@ class WallPanelCard extends HTMLElement {
       e.preventDefault();
       clearTimeout(this._hold);
       held = true;
-      this._openPopup("detail", el.dataset.id || el.dataset.hero);
+      hold(el);
     });
     root.addEventListener("keydown", (e) => {
       if (this._saver && (e.key === "Enter" || e.key === " " || e.key === "Escape")) {
@@ -670,6 +755,7 @@ class WallPanelCard extends HTMLElement {
       const el = e.target;
       if (el.matches?.("[data-pin]")) this._edit({ pin: el.checked });
       else if (el.matches?.("[data-show]")) this._edit({ show: el.checked });
+      else if (el.matches?.("[data-rshow]") && this._popup?.kind === "room") this._roomEdit(this._popup.id, { show: el.checked });
     });
   }
 
@@ -677,6 +763,7 @@ class WallPanelCard extends HTMLElement {
     const p = this._popup;
     if (!p) return;
     if (el.closest("[data-close]")) return this._closePopup();
+    if (p.kind === "room" || p.kind === "setup") return this._settingsClick(el, p);
     const svc = el.closest("[data-svc]");
     if (svc) {
       const t = this._ctx.data.tiles.find((x) => x.id === p.id);
@@ -700,6 +787,20 @@ class WallPanelCard extends HTMLElement {
     const group = el.closest("[data-group]");
     if (group) return this._edit({ group: group.dataset.group });
     if (el.closest("[data-reset]")) return this._edit({ reset: true });
+  }
+
+  _settingsClick(el, p) {
+    const pick = (attr) => el.closest(`[${attr}]`)?.getAttribute(attr);
+    if (el.closest("button:disabled")) return;
+    let v;
+    if ((v = pick("data-rtype")) != null) return this._roomEdit(p.id, { type: v });
+    if ((v = pick("data-rhero")) != null) return this._roomEdit(p.id, { hero: v });
+    if ((v = pick("data-rmove")) != null) return this._roomEdit(p.id, { move: Number(v) });
+    if ((v = pick("data-unhide")) != null) return this._roomEdit(p.id, { unhide: v });
+    if (el.closest("[data-rreset]")) return this._roomEdit(p.id, { reset: true });
+    if ((v = pick("data-sopen")) != null) return this._openSettings("room", v);
+    if ((v = pick("data-smove")) != null) return this._roomEdit(pick("data-sroom"), { move: Number(v) });
+    if ((v = pick("data-sshow")) != null) return this._roomEdit(v, { show: true });
   }
 
   // ── Kiosk: Home Assistant's toolbar and sidebar out of the way (not in edit mode, not with ?kiosk=0) ──

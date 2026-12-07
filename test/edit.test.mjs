@@ -64,3 +64,32 @@ test("dashboard path from the address", () => {
   assert.equal(W.wpDashboardPath("/dashboard-wall/panel"), "dashboard-wall");
   assert.equal(W.wpDashboardPath("/"), null);
 });
+
+test("room settings: picture, hero, order, left out and shown again, hidden tiles, reset", () => {
+  const order = ["living", "kitchen", "office"];
+  let p = W.wpApplyRoomEdit({ rooms: {} }, "living", { type: "kitchen" }, order);
+  assert.deepEqual(plain(p), { rooms: { living: { room_type: "kitchen" } }, areas: null, exclude_areas: null });
+  p = W.wpApplyRoomEdit(p, "living", { type: "auto" }, order);
+  assert.deepEqual(plain(p.rooms), {});
+  p = W.wpApplyRoomEdit(p, "living", { hero: "none" }, order);
+  assert.deepEqual(plain(p.rooms), { living: { hero: false } });
+  p = W.wpApplyRoomEdit(p, "living", { hero: "fan.a" }, order);
+  assert.deepEqual(plain(p.rooms), { living: { hero: "fan.a" } });
+  p = W.wpApplyRoomEdit(p, "office", { move: -1 }, order);
+  assert.deepEqual(plain(p.areas), ["living", "office", "kitchen"]);
+  p = W.wpApplyRoomEdit(p, "kitchen", { show: false }, ["living", "office", "kitchen"]);
+  assert.deepEqual(plain([p.areas, p.exclude_areas]), [["living", "office"], ["kitchen"]]);
+  p = W.wpApplyRoomEdit(p, "kitchen", { show: true }, ["living", "office"]);
+  assert.deepEqual(plain([p.areas, p.exclude_areas]), [["living", "office", "kitchen"], null]);
+  p = W.wpApplyRoomEdit({ rooms: { living: { hide: ["a.b", "c.d"], hero: "fan.a" } } }, "living", { unhide: "a.b" }, order);
+  assert.deepEqual(plain(p.rooms), { living: { hide: ["c.d"], hero: "fan.a" } });
+  assert.deepEqual(plain(W.wpApplyRoomEdit(p, "living", { reset: true }, order).rooms), {});
+  // An empty area shown with an automatic order: `areas` becomes the list plus it.
+  assert.deepEqual(plain(W.wpApplyRoomEdit({ rooms: {} }, "attic", { show: true }, order).areas), [...order, "attic"]);
+});
+
+test("the dashboard is patched with areas and exclude_areas too; null takes them out", () => {
+  const strat = W.wpPatchLovelace({ strategy: { type: "custom:wall-panel", areas: ["a"] } }, {}, { areas: null, exclude_areas: ["b"] });
+  assert.deepEqual(plain(strat.strategy), { type: "custom:wall-panel", rooms: {}, exclude_areas: ["b"] });
+  assert.equal(W.wpYaml({}, { areas: ["a", "b"], exclude_areas: null }), "areas: [a, b]\nrooms:");
+});
