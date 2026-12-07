@@ -68,24 +68,32 @@ test("dashboard path from the address", () => {
 test("room settings: picture, hero, order, left out and shown again, hidden tiles, reset", () => {
   const order = ["living", "kitchen", "office"];
   let p = W.wpApplyRoomEdit({ rooms: {} }, "living", { type: "kitchen" }, order);
-  assert.deepEqual(plain(p), { rooms: { living: { room_type: "kitchen" } }, areas: null, exclude_areas: null });
+  assert.deepEqual(plain(p), { rooms: { living: { room_type: "kitchen" } }, areas: null, exclude_areas: null, room_order: null });
   p = W.wpApplyRoomEdit(p, "living", { type: "auto" }, order);
   assert.deepEqual(plain(p.rooms), {});
   p = W.wpApplyRoomEdit(p, "living", { hero: "none" }, order);
   assert.deepEqual(plain(p.rooms), { living: { hero: false } });
   p = W.wpApplyRoomEdit(p, "living", { hero: "fan.a" }, order);
   assert.deepEqual(plain(p.rooms), { living: { hero: "fan.a" } });
+  // The order goes to room_order, never to areas (the list of rooms is not frozen).
   p = W.wpApplyRoomEdit(p, "office", { move: -1 }, order);
-  assert.deepEqual(plain(p.areas), ["living", "office", "kitchen"]);
+  assert.deepEqual(plain([p.room_order, p.areas]), [["living", "office", "kitchen"], null]);
   p = W.wpApplyRoomEdit(p, "kitchen", { show: false }, ["living", "office", "kitchen"]);
-  assert.deepEqual(plain([p.areas, p.exclude_areas]), [["living", "office"], ["kitchen"]]);
+  assert.deepEqual(plain([p.areas, p.exclude_areas]), [null, ["kitchen"]]);
+  // Shown again: only taken out of exclude_areas.
   p = W.wpApplyRoomEdit(p, "kitchen", { show: true }, ["living", "office"]);
-  assert.deepEqual(plain([p.areas, p.exclude_areas]), [["living", "office", "kitchen"], null]);
+  assert.deepEqual(plain([p.areas, p.exclude_areas, p.rooms.kitchen]), [null, null, { show: true }]);
+  p = W.wpApplyRoomEdit({ rooms: {}, exclude_areas: ["kitchen"] }, "kitchen", { show: true }, ["living", "office", "kitchen"]);
+  assert.deepEqual(plain([p.exclude_areas, p.rooms]), [null, {}]);
   p = W.wpApplyRoomEdit({ rooms: { living: { hide: ["a.b", "c.d"], hero: "fan.a" } } }, "living", { unhide: "a.b" }, order);
   assert.deepEqual(plain(p.rooms), { living: { hide: ["c.d"], hero: "fan.a" } });
   assert.deepEqual(plain(W.wpApplyRoomEdit(p, "living", { reset: true }, order).rooms), {});
-  // An empty area shown with an automatic order: `areas` becomes the list plus it.
-  assert.deepEqual(plain(W.wpApplyRoomEdit({ rooms: {} }, "attic", { show: true }, order).areas), [...order, "attic"]);
+  // An empty area shown: rooms.<area>.show, no list.
+  const e = W.wpApplyRoomEdit({ rooms: {} }, "attic", { show: true }, order);
+  assert.deepEqual(plain([e.areas, e.rooms]), [null, { attic: { show: true } }]);
+  // With areas already in the configuration, they hold the order and the shown rooms.
+  const a = W.wpApplyRoomEdit({ rooms: {}, areas: ["living", "kitchen", "garage"], exclude_areas: ["garage"] }, "kitchen", { move: -1 }, ["living", "kitchen"]);
+  assert.deepEqual(plain([a.areas, a.room_order]), [["kitchen", "living", "garage"], null]);
 });
 
 test("the dashboard is patched with areas and exclude_areas too; null takes them out", () => {

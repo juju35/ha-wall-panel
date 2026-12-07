@@ -1,5 +1,5 @@
 // ── Visual editor: the simple options, in three sections, and what detection finds ─────────────────
-// Home Assistant's own form (ha-form). `rooms`, `areas` and `exclude_areas` are lists and objects: YAML only (README),
+// Home Assistant's own form (ha-form). `rooms`, `areas`, `exclude_areas` and `room_order` are lists and objects: YAML only (README),
 // kept untouched when the form changes the rest. Under the form, the rooms as the panel lists them (their picture and
 // how many tiles each), and how to customize them from the panel itself.
 
@@ -113,7 +113,7 @@ const wpEditorFound = (hass, lang, config) => {
   const row = (r) => {
     const d = wpRoomData(hass, r, config);
     const kinds = [...new Set(d.tiles.map((t) => t.kind))].slice(0, 6).map((k) => wpIc(WP_KIND_ICONS[k] || "mdi:circle-small")).join("");
-    return `<li><ha-icon icon="${wpEsc(r.icon)}"></ha-icon><span><b>${wpEsc(r.name)}</b><small>${wpEsc(`${wpT(lang, `type_${r.type}`)} · ${wpT(lang, "room_line", { n: d.tiles.length, h: d.hidden })}`)}</small></span><i>${kinds}</i></li>`;
+    return `<li><ha-icon icon="${wpEsc(r.icon)}"></ha-icon><span><b>${wpEsc(r.name)}</b><small>${wpEsc(`${wpTypeLabel(lang, r.type)} · ${wpT(lang, "room_line", { n: d.tiles.length, h: d.hidden })}`)}</small></span><i>${kinds}</i></li>`;
   };
   const left = Object.values(hass.areas || {}).filter((a) => !rooms.some((r) => r.id === a.area_id));
   const set = config.rooms && Object.keys(config.rooms).length ? `<pre>${wpEsc(wpYaml(config.rooms))}</pre>` : "";

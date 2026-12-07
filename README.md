@@ -111,7 +111,7 @@ or, in a view: `strategy: { type: custom:wall-panel }`.
 
 ### Options
 
-The visual editor covers every option below except `areas`, `exclude_areas`, `rooms` and the per-layout form of `navigation`, which are YAML only (the editor keeps them as they are).
+The visual editor covers every option below except `areas`, `exclude_areas`, `room_order`, `rooms` and the per-layout form of `navigation`, which are YAML only (the editor keeps them as they are).
 
 | Option | Default | Description |
 |---|---|---|
@@ -128,6 +128,7 @@ The visual editor covers every option below except `areas`, `exclude_areas`, `ro
 | `pixel_shift` | `true` | Burn-in protection: the whole screen moves by 2 px every 5 minutes, around a small square; `false` keeps it still |
 | `areas` | all | YAML only. The rooms shown, in this order (area IDs); default: every area holding something to show, by floor then name |
 | `exclude_areas` | — | YAML only. Areas left out |
+| `room_order` | — | YAML only. These rooms first, in this order; every other room after them (an area added later still shows). What reordering from the panel writes |
 | `title` | location name | The home screen's title |
 | `illustration_theme` | theme | `day` or `night` forces the pictures; by default the night pictures follow Home Assistant's dark theme |
 | `language` | Home Assistant's | Forces a language |
@@ -154,6 +155,8 @@ strategy:
       order: [light, cover, climate]             # kinds (or entity IDs) first, in this order
       group:
         light.ceiling: [light.wall] # one tile: a tap toggles both
+    attic:
+      show: true                    # shown even with nothing to show (else areas with nothing are left out)
 ```
 
 Tile kinds for `order`: `light`, `cover`, `climate`, `fan`, `media_player`, `lock`, `alarm_control_panel`, `appliance`, `plug`, `switch`, `water_heater`, `humidifier`, `vacuum`, `lawn_mower`, `ev_charger`, `pump`, `printer`, `mailbox`, `camera`, `contact`, `motion`, `leak`, `safety` (smoke, gas, CO), `scene`, `other`.
@@ -177,14 +180,14 @@ Press and hold a **room in the bar** (or its banner) for its **room settings**:
 |---|---|
 | Picture: Auto (the type guessed) or a room type | `rooms.<area>.room_type` |
 | Hero: Auto, None or one of its devices | `rooms.<area>.hero` |
-| Order: earlier / later in the bar | `areas` (the panel's order, made explicit) |
-| Show this room | `exclude_areas` |
+| Order: earlier / later in the bar | `room_order` (`areas` when the configuration lists them) |
+| Show this room | `exclude_areas` (an area with nothing to show, shown again: `rooms.<area>.show`) |
 | Hidden tiles: tap one to show it again | `rooms.<area>.hide` |
 | Reset | removes the room from `rooms` |
 
 Press and hold the **home banner** (or Home in the bar) for the **setup screen**: every room as detected (its picture, its tiles, its hidden ones), to reorder or open; the areas left out — by you, or with nothing to show — to show again.
 
-An administrator's changes are saved to the dashboard at once (the strategy's options, or the first `custom:wall-panel-card` found). Otherwise — a non-admin user on the panel, a YAML-mode dashboard — the popup shows the lines to paste (`rooms:`, and `areas:` / `exclude_areas:` when they changed).
+An administrator's changes are saved to the dashboard at once (the strategy's options, or the first `custom:wall-panel-card` found). Otherwise — a non-admin user on the panel, a YAML-mode dashboard — the popup shows the lines to paste (`rooms:`, and `room_order:` / `areas:` / `exclude_areas:` when they changed).
 
 ## How it works
 

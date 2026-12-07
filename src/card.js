@@ -595,9 +595,9 @@ class WallPanelCard extends HTMLElement {
   async _roomEdit(roomId, edit) {
     const cfg = this._cfg();
     const order = this._roomList().map((r) => r.id);
-    const next = wpApplyRoomEdit({ rooms: this._rooms, areas: cfg.areas, exclude_areas: cfg.exclude_areas }, roomId, edit, order);
+    const next = wpApplyRoomEdit({ rooms: this._rooms, areas: cfg.areas, exclude_areas: cfg.exclude_areas, room_order: cfg.room_order }, roomId, edit, order);
     this._rooms = next.rooms;
-    this._over = { ...this._over, areas: next.areas, exclude_areas: next.exclude_areas };
+    this._over = { ...this._over, areas: next.areas, exclude_areas: next.exclude_areas, room_order: next.room_order };
     // A room left out of the panel: back home, the popup on the setup screen.
     if (edit.show === false) {
       if (this._room === roomId) this._room = "home";

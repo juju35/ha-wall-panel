@@ -72,7 +72,7 @@ const wpPicture = (hass, t, { night = false, animate = true } = {}) => {
         const target = a.temperature ?? a.target_temp_high;
         const display = target != null ? `${Math.round(target * 10) / 10}°` : "";
         // An air conditioner (it cools, dries or only blows): ha-climate-air-card's; else a heating device, ha-heating-card's.
-        if (modes.some((m) => m === "cool" || m === "dry" || m === "fan_only")) {
+        if (modes.some((m) => m === "cool" || m === "dry")) {
           const { CA_ART, CA_ART_STYLES, caVariant, CA_MODE_COLORS } = WP_ART_AIR;
           const variant = caVariant(hass, "aircon", t.id);
           const sa = { state: s, mode: s, running: s !== "off", active: !["idle", "off", undefined].includes(a.hvac_action), swing: a.swing_mode, swingH: a.swing_horizontal_mode, display };
@@ -104,7 +104,7 @@ const wpPicture = (hass, t, { night = false, animate = true } = {}) => {
       case "water_heater": {
         const { whScene } = WP_ART_WATER_HEATER;
         const mode = String(a.operation_mode || s).toLowerCase();
-        const state = s === "off" ? "off" : /boost|turbo|high_demand/.test(mode) ? "boost" : /away|vacation|holiday|eco/.test(mode) && /away|vacation|holiday/.test(mode) ? "away" : "ready";
+        const state = s === "off" ? "off" : /boost|turbo|high_demand/.test(mode) ? "boost" : /away|vacation|holiday/.test(mode) ? "away" : "ready";
         const temp = a.current_temperature != null ? `${Math.round(a.current_temperature)}°` : "";
         const svg = whScene({ state, dark: night, uid: "w", share: null, temp, night, animate, bare: { cx: 150 }, heatPump: /heat.?pump|thermodynam|pac\b/i.test(text) });
         return { doc: wpSvgDoc(svg, { vb: "110 0 80 80" }), kind: "device" };
@@ -117,6 +117,7 @@ const wpPicture = (hass, t, { night = false, animate = true } = {}) => {
         return { doc: wpSvgDoc(art, { css: STYLES, cls: `picture st-${running ? "run" : "ready"}${running ? " running" : ""}`, style: `--hc-color:${running ? "#2f80ed" : WP_IDLE_ART}`, still }), kind: "device" };
       }
       case "plug":
+      case "switch":
       case "pump": {
         if (t.kind === "pump" || WP_PUMP_RE.test(text)) {
           const on = s === "on";

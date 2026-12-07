@@ -257,3 +257,55 @@ test("pictures: a standalone SVG for the devices the ha-* cards draw, none for t
   assert.match(W.wpPicture(hass, tiles.find((t) => t.id === "fan.purifier"), { animate: false }).doc, /animation:none!important/);
   assert.match(W.wpPicHtml(pic("fan.purifier")), /^<img class="pic k-device" src="data:image\/svg\+xml,/);
 });
+
+test("room_order: these rooms first, an area added later still shows; rooms.<area>.show shows an empty area", () => {
+  const hass = makeHass();
+  const ids = (config) => W.wpRooms(hass, config).map((r) => r.id);
+  assert.deepEqual(plain(ids({ room_order: ["entrance", "bathroom"] })), ["entrance", "bathroom", "living_room"]);
+  hass.areas.garden = { area_id: "garden", name: "Garden" };
+  assert.ok(!ids({ room_order: ["entrance"] }).includes("garden"));
+  assert.deepEqual(plain(ids({ room_order: ["entrance"], rooms: { garden: { show: true } } }).slice(0, 1)), ["entrance"]);
+  assert.ok(ids({ rooms: { garden: { show: true } } }).includes("garden"));
+});
+
+test("no false kinds: a laptop charger or an inverter is no EV charger, a heat pump no pump; an IPP printer's main sensor is one", () => {
+  const hass = makeHass();
+  const add = (id, state, attrs = {}, ent = {}) => {
+    hass.entities[id] = { area_id: "living_room", ...ent };
+    hass.states[id] = { entity_id: id, state, attributes: attrs };
+  };
+  hass.devices.lap = { area_id: "living_room", name: "Laptop charger" };
+  add("sensor.laptop_charger_state", "charging", {}, { device_id: "lap" });
+  add("sensor.laptop_charger_power", "40", { device_class: "power", unit_of_measurement: "W" }, { device_id: "lap" });
+  hass.devices.inv = { area_id: "living_room", name: "Fronius Symo" };
+  add("sensor.fronius_inverter_state", "idle", {}, { device_id: "inv", platform: "fronius" });
+  hass.devices.hp = { area_id: "living_room", name: "Heat pump" };
+  add("switch.heat_pump_silent_mode", "off", { friendly_name: "Heat pump Silent mode" }, { device_id: "hp" });
+  hass.devices.ipp = { area_id: "living_room", name: "HP OfficeJet" };
+  add("sensor.hp_officejet", "idle", { friendly_name: "HP OfficeJet" }, { device_id: "ipp", platform: "ipp" });
+  hass.devices.wb = { area_id: "living_room", name: "Garage wallbox" };
+  add("sensor.garage_wallbox_status", "charging", {}, { device_id: "wb" });
+  add("number.garage_wallbox_current_limit", "16", { unit_of_measurement: "A" }, { device_id: "wb" });
+  const kind = (id) => W.wpKind(hass, id);
+  assert.notEqual(kind("sensor.laptop_charger_state"), "ev_charger");
+  assert.notEqual(kind("sensor.fronius_inverter_state"), "ev_charger");
+  assert.equal(kind("switch.heat_pump_silent_mode"), "switch");
+  assert.equal(kind("sensor.hp_officejet"), "printer");
+  assert.equal(kind("sensor.garage_wallbox_status"), "ev_charger");
+});
+
+test("room type: hints count once per device", () => {
+  const hass = makeHass();
+  hass.areas.r2 = { area_id: "r2", name: "Room 2" };
+  hass.devices.wm = { area_id: "r2", name: "Washing machine" };
+  hass.devices.ov = { area_id: "r2", name: "Oven" };
+  hass.devices.fr = { area_id: "r2", name: "Fridge" };
+  const add = (id, dev) => {
+    hass.entities[id] = { device_id: dev };
+    hass.states[id] = { entity_id: id, state: "off", attributes: {} };
+  };
+  for (const n of ["a", "b", "c", "d", "e"]) add(`sensor.washer_${n}`, "wm");
+  add("sensor.oven_state", "ov");
+  add("sensor.fridge_state", "fr");
+  assert.equal(W.wpGuessRoomType(hass, hass.areas.r2), "kitchen");
+});

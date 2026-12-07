@@ -1,5 +1,5 @@
 // ── What a device is, by its name: light fixtures, appliances on a plug, EV charger states ──
-// Copied from ha-light-card src/light-card/core.js (LC_KIND_ICONS), src/shared/light.js (fixture names), ha-power-device-card src/shared/power-device.js (kind names), src/power-device-card/core.js (PD_KIND_ICONS), ha-ev-charger-card src/shared/ev-charger.js (states, integrations, names) — the repos stay independent: keep it in step by hand, never import across repos.
+// Copied from ha-light-card src/light-card/core.js (LC_KIND_ICONS), src/shared/light.js (fixture names), ha-power-device-card src/shared/power-device.js (kind names), src/power-device-card/core.js (PD_KIND_ICONS), ha-ev-charger-card src/shared/ev-charger.js (states, integrations, names, EV_NOT_EV) — the repos stay independent: keep it in step by hand, never import across repos.
 // Wrapped in its own scope, so its names never meet the card's. Left out of the duplication check: copies, by design.
 /* jscpd:ignore-start */
 const WP_KINDS = (() => {
@@ -158,6 +158,8 @@ const EV_PLATFORMS = [
 ];
 const EV_NAME = /charger|wallbox|borne|ladestation|evse|easee|zaptec|zappi|ohme|pulsar|go-?e|wall.?connector|alfen|peblar|trydan|v2c|wattpilot|fronius/i;
 
-return { lcKindOf, LC_KIND_ICONS, LC_HANGING, pdKindOf, PD_KIND_ICONS, PD_ROOM, evStateOf, EV_PLATFORMS, EV_NAME };
+const EV_NOT_EV = /phone|t[ée]l[ée]phone|handy|usb|laptop|tablet|ipad|watch|montre|toothbrush|brosse|battery.?pack|power.?bank|drill|perceuse/i;
+
+return { lcKindOf, LC_KIND_ICONS, LC_HANGING, pdKindOf, PD_KIND_ICONS, PD_ROOM, evStateOf, EV_PLATFORMS, EV_NAME, EV_NOT_EV };
 })();
 /* jscpd:ignore-end */

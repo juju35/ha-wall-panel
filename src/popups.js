@@ -172,12 +172,14 @@ const wpRoomEditHtml = (hass, lang, ctx) => {
   const chip = (attr, value, text, on, icon = "") =>
     `<button class="pc${on ? " on" : ""}" ${attr}="${wpEsc(value)}"${on ? ' aria-pressed="true"' : ""}>${on ? wpIc("mdi:check") : icon ? wpIc(icon) : ""}${wpEsc(text)}</button>`;
   const types = [
-    chip("data-rtype", "auto", wpT(lang, "type_auto", { type: wpT(lang, `type_${ctx.guessed}`) }), typeSet === "auto"),
+    chip("data-rtype", "auto", wpT(lang, "type_auto", { type: wpTypeLabel(lang, ctx.guessed) }), typeSet === "auto"),
     ...WP_ROOM_TYPE_LIST.map((k) => chip("data-rtype", k, wpT(lang, `type_${k}`), typeSet === k, WP_ROOM_ICONS[k])),
   ].join("");
   const heroSet = o.hero === false || o.hero === "none" ? "none" : typeof o.hero === "string" && o.hero.includes(".") ? o.hero : "auto";
+  // Auto follows the card's `hero`: said so when that is none for every room.
+  const globalNone = config.hero === false || config.hero === "none";
   const heroes = [
-    chip("data-rhero", "auto", wpT(lang, "auto"), heroSet === "auto"),
+    chip("data-rhero", "auto", globalNone ? wpT(lang, "type_auto", { type: wpT(lang, "none") }) : wpT(lang, "auto"), heroSet === "auto"),
     chip("data-rhero", "none", wpT(lang, "none"), heroSet === "none"),
     ...data.tiles.slice(0, 10).map((t) => chip("data-rhero", t.id, t.name, heroSet === t.id)),
   ].join("");
@@ -205,7 +207,7 @@ const wpSetupHtml = (hass, lang, ctx) => {
   const rows = rooms
     .map((r, i) => {
       const d = datas.get(r.id);
-      const line = `${wpT(lang, `type_${r.type}`)} · ${wpT(lang, "room_line", { n: d?.tiles.length ?? 0, h: d?.hidden ?? 0 })}`;
+      const line = `${wpTypeLabel(lang, r.type)} · ${wpT(lang, "room_line", { n: d?.tiles.length ?? 0, h: d?.hidden ?? 0 })}`;
       return `<div class="srow" data-sroom="${wpEsc(r.id)}"><span class="sbadge idle">${wpIc(r.icon)}</span><button class="stx" data-sopen="${wpEsc(r.id)}"><span class="nm">${wpEsc(r.name)}</span><span class="meta">${wpEsc(line)}</span></button><button class="round" data-smove="-1"${i === 0 ? " disabled" : ""} aria-label="${wpEsc(`${r.name} · ${wpT(lang, "move_up")}`)}">${wpIc("mdi:arrow-up")}</button><button class="round" data-smove="1"${i === rooms.length - 1 ? " disabled" : ""} aria-label="${wpEsc(`${r.name} · ${wpT(lang, "move_down")}`)}">${wpIc("mdi:arrow-down")}</button></div>`;
     })
     .join("");

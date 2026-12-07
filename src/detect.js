@@ -82,10 +82,45 @@ const wpCleanName = (name, room) => {
 
 // The device of an entity: its words (name, model, maker) and integration, for the kinds found by name.
 const wpDevOf = (hass, id) => hass.devices?.[hass.entities?.[id]?.device_id] || null;
+// Built once per entity and registry: detection reads it for every tile on every redraw (the home screen: the whole house).
+let wpTextCache = { entities: null, devices: null, map: null };
 const wpDevText = (hass, id) => {
-  const dev = wpDevOf(hass, id);
-  return `${wpNorm(id)} ${hass.states?.[id]?.attributes?.friendly_name || ""} ${dev?.name_by_user || ""} ${dev?.name || ""} ${dev?.model || ""} ${dev?.manufacturer || ""}`;
+  const c = wpTextCache;
+  if (c.entities !== hass.entities || c.devices !== hass.devices) wpTextCache = { entities: hass.entities, devices: hass.devices, map: new Map() };
+  const map = wpTextCache.map;
+  let text = map.get(id);
+  if (text === undefined) {
+    const dev = wpDevOf(hass, id);
+    text = `${wpNorm(id)} ${hass.states?.[id]?.attributes?.friendly_name || ""} ${dev?.name_by_user || ""} ${dev?.name || ""} ${dev?.model || ""} ${dev?.manufacturer || ""}`;
+    map.set(id, text);
+  }
+  return text;
 };
+// An EV charger, as ha-ev-charger-card finds one: a device of a known charger integration, or named like a charger (and
+// not a phone, a laptop… charger) with a current limit (a number in A) or a power sensor.
+let wpEvCache = { entities: null, devices: null, map: null };
+const wpIsEvDevice = (hass, id) => {
+  const devId = hass.entities?.[id]?.device_id;
+  if (WP_KINDS.EV_PLATFORMS.includes(hass.entities?.[id]?.platform)) return true;
+  if (!devId) return false;
+  const c = wpEvCache;
+  if (c.entities !== hass.entities || c.devices !== hass.devices) wpEvCache = { entities: hass.entities, devices: hass.devices, map: new Map() };
+  const map = wpEvCache.map;
+  if (map.has(devId)) return map.get(devId);
+  const ids = wpDeviceEntities(hass)[devId] || [];
+  const label = `${hass.devices?.[devId]?.name || ""} ${ids.join(" ")}`;
+  const named = WP_KINDS.EV_NAME.test(label) && !WP_KINDS.EV_NOT_EV.test(label);
+  const fits =
+    ids.some((x) => x.startsWith("number.") && hass.states?.[x]?.attributes?.unit_of_measurement === "A") ||
+    ids.some((x) => x.startsWith("sensor.") && hass.states?.[x]?.attributes?.device_class === "power");
+  const ev = named && fits;
+  map.set(devId, ev);
+  return ev;
+};
+// A heat pump is no pump.
+const WP_HEAT_PUMP_RE = /heat.?pump|pompe.?[aà].?chaleur|w[aä]rmepumpe|bomba.?de.?calor|pompa.?di.?calore|warmtepomp|pompa.?ciep[lł]a|tepeln[eé].?[cč]erpadlo|h[oő]szivatty|v[aä]rmepump|varmepumpe|тепловой.?насос|тепловий.?насос/i;
+// The states a printer's main sensor reports (IPP and the like name it after the printer, without "status").
+const WP_PRINTER_STATES = /^(idle|printing|processing|stopped|ready|sleep|sleeping|warming_?up|offline|paused|busy|error)$/i;
 const wpTextual = (st) => !st.attributes?.unit_of_measurement && !(st.state !== "" && Number.isFinite(Number(st.state)));
 
 // The tile kind of an entity, or null when it makes no tile.
@@ -97,11 +132,13 @@ const wpKind = (hass, id) => {
   const platform = hass.entities?.[id]?.platform;
   // Found by their integration or their name (ha-ev-charger-card, ha-water-pump-card, the printer cards, ha-mailbox-card).
   if (d === "sensor" && wpTextual(st) && !["timestamp", "duration"].includes(dc)) {
-    const ev = WP_KINDS.EV_PLATFORMS.includes(platform) || WP_KINDS.EV_NAME.test(wpDevText(hass, id));
-    if (ev && /(status|state|charger|charging)/.test(wpNorm(id).replace(/ /g, "_")) && WP_KINDS.evStateOf(st.state) !== undefined) return "ev_charger";
-    if (WP_PRINTER_PLATFORMS.has(platform) && WP_PRINTER_STATE.test(id)) return "printer";
+    if (/(status|state|charger|charging)/.test(wpNorm(id).replace(/ /g, "_")) && WP_KINDS.evStateOf(st.state) !== undefined && wpIsEvDevice(hass, id)) return "ev_charger";
+    if (WP_PRINTER_PLATFORMS.has(platform) && (WP_PRINTER_STATE.test(id) || WP_PRINTER_STATES.test(st.state))) return "printer";
   }
-  if ((d === "switch" || d === "input_boolean") && WP_PUMP_RE.test(wpDevText(hass, id))) return "pump";
+  if (d === "switch" || d === "input_boolean") {
+    const text = wpDevText(hass, id);
+    if (WP_PUMP_RE.test(text) && !WP_HEAT_PUMP_RE.test(text)) return "pump";
+  }
   if (d === "binary_sensor" && WP_MAILBOX_RE.test(`${wpNorm(id)} ${st.attributes?.friendly_name || ""}`)) return "mailbox";
   switch (d) {
     case "light":
@@ -255,7 +292,14 @@ const wpRooms = (hass, config = {}) => {
     ids = Object.keys(areas).sort((a, b) => level(a) - level(b) || (areas[a].name || a).localeCompare(areas[b].name || b));
     if (!config.show_empty_areas) {
       const filled = wpFilledAreas(hass);
-      ids = ids.filter((a) => filled.has(a) || config.rooms?.[a]?.include?.length);
+      ids = ids.filter((a) => filled.has(a) || config.rooms?.[a]?.include?.length || config.rooms?.[a]?.show === true);
+    }
+    // `room_order`: these rooms first, in this order (the bar reordered from the panel); every other room after them, so
+    // an area added later still shows.
+    const order = Array.isArray(config.room_order) ? config.room_order : [];
+    if (order.length) {
+      const at = (a) => (order.includes(a) ? order.indexOf(a) : order.length);
+      ids = ids.map((a, i) => [a, i]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(([a]) => a);
     }
   }
   return ids
@@ -284,7 +328,18 @@ const WP_APPLIANCE_ICONS = {
 };
 const WP_PURIFIER_RE = /purif|air.?cleaner|air.?filter|epurateur|luftreiniger|purificador|purificatore|luchtreiniger/i;
 // { type, icon } or null: a light's fixture, a plug's appliance, an appliance's kind, a purifier, an air conditioner…
+// Found from names only (cached per registry, as wpDevText), but for climate and humidifiers (read from their attributes).
+let wpSubCache = { entities: null, devices: null, map: null };
 const wpSubtype = (hass, id, kind) => {
+  if (kind === "climate" || kind === "humidifier") return wpSubtypeOf(hass, id, kind);
+  const c = wpSubCache;
+  if (c.entities !== hass.entities || c.devices !== hass.devices) wpSubCache = { entities: hass.entities, devices: hass.devices, map: new Map() };
+  const key = `${kind} ${id}`;
+  const map = wpSubCache.map;
+  if (!map.has(key)) map.set(key, wpSubtypeOf(hass, id, kind));
+  return map.get(key);
+};
+const wpSubtypeOf = (hass, id, kind) => {
   const st = hass.states?.[id];
   if (!st) return null;
   const text = wpDevText(hass, id);
@@ -305,6 +360,7 @@ const wpSubtype = (hass, id, kind) => {
     }
     case "fan":
       return WP_PURIFIER_RE.test(text) ? { type: "purifier", icon: "mdi:air-purifier" } : null;
+    // As the picture (pictures.js): an air conditioner cools or dries.
     case "climate":
       return (st.attributes?.hvac_modes || []).some((m) => m === "cool" || m === "dry") ? { type: "aircon", icon: "mdi:air-conditioner" } : null;
     case "humidifier":
@@ -320,12 +376,12 @@ const wpSubtype = (hass, id, kind) => {
 // Each hint counts once per entity: the type with the most hints wins, in this order on a tie.
 const WP_ROOM_HINTS = [
   ["laundry", /wash(ing)?.?machine|washer|lave.?linge|dryer|s[eè]che.?linge|waschmaschine|trockner|lavadora|lavatrice|laundry|buanderie/i],
-  ["kitchen", /\boven\b|\bfour\b|backofen|dish.?wash|lave.?vaisselle|sp[uü]lmaschine|fridge|frigo|r[eé]frig|k[uü]hlschrank|micro.?wave|micro.?ondes|mikrowelle|coffee|caf[eé]|kaffee|kettle|bouilloire|\bhood\b|hotte|\bhob\b|cooktop|toaster|grille.?pain|air.?fr[iy]|friteuse|cuisine|kitchen/i],
+  ["kitchen", /\boven\b|four.?(?:[aà].?pyrolyse|encastrable|multifonction|vapeur)|backofen|dish.?wash|lave.?vaisselle|sp[uü]lmaschine|fridge|frigo|r[eé]frig|k[uü]hlschrank|micro.?wave|micro.?ondes|mikrowelle|coffee|caf[eé]|kaffee|kettle|bouilloire|\bhood\b|hotte|\bhob\b|cooktop|toaster|grille.?pain|air.?fr[iy]|friteuse|cuisine|kitchen/i],
   ["bathroom", /shower|douche|dusche|bath|baignoire|towel|s[eè]che.?serviette|handtuch|lavabo|sink|vasque/i],
   ["toilets", /toilet|\bwc\b|toilette/i],
   ["garage", /garage|wallbox|ev.?charger|borne|ladestation|\bcar\b|voiture/i],
   ["office", /\bdesk\b|bureau|schreibtisch|\bpc\b|computer|ordinateur|monitor|printer|imprimante|drucker|laptop/i],
-  ["bedroom", /\bbed\b|bedside|nightstand|chevet|nachttisch|\blit\b/i],
+  ["bedroom", /\bbed\b|bedside|nightstand|chevet|nachttisch/i],
   ["living", /\btv\b|t[ée]l[ée]vis|television|fernseher|sofa|canap[eé]|soundbar|apple.?tv|chromecast|playstation|xbox/i],
   ["entry", /front.?door|porte.?d.?entr[ée]e|entrance|doorbell|sonnette|interphone|haust[uü]r/i],
 ];
@@ -337,20 +393,29 @@ const wpGuessRoomType = (hass, area) => {
   if (c.entities !== hass.entities || c.devices !== hass.devices || c.areas !== hass.areas) wpTypeCache = { entities: hass.entities, devices: hass.devices, areas: hass.areas, map: new Map() };
   const map = wpTypeCache.map;
   if (map.has(area.area_id)) return map.get(area.area_id);
-  const score = new Map();
+  // Each hint counts once per device (a washing machine with ten entities is one washing machine).
+  const hits = new Map();
   for (const id of wpAreaEntities(hass)[area.area_id] || []) {
     const e = hass.entities?.[id];
     if (!hass.states?.[id] || e?.entity_category || e?.hidden) continue;
+    const key = e?.device_id || id;
     const text = wpDevText(hass, id);
-    for (const [type, re] of WP_ROOM_HINTS) if (re.test(text)) score.set(type, (score.get(type) || 0) + 1);
-    if (hass.states[id].attributes?.device_class === "garage_door") score.set("garage", (score.get("garage") || 0) + 2);
+    const got = hits.get(key) || new Set();
+    for (const [type, re] of WP_ROOM_HINTS) if (re.test(text)) got.add(type);
+    if (hass.states[id].attributes?.device_class === "garage_door") got.add("garage");
+    hits.set(key, got);
   }
+  const score = new Map();
+  for (const got of hits.values()) for (const type of got) score.set(type, (score.get(type) || 0) + 1);
   let best = "none";
   let n = 0;
   for (const [type] of WP_ROOM_HINTS) if ((score.get(type) || 0) > n) [best, n] = [type, score.get(type)];
   map.set(area.area_id, best);
   return best;
 };
+
+// A room type's name; a type set in YAML that the panel does not draw keeps its own word.
+const wpTypeLabel = (lang, type) => (`type_${type}` in WP_I18N.en ? wpT(lang, `type_${type}`) : String(type));
 
 const WP_ROOM_ICONS = {
   living: "mdi:sofa-outline",

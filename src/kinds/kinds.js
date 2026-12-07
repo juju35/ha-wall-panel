@@ -51,6 +51,11 @@ const wpPicturesReady = (factory) => {
   wpPics = factory(wpPicDeps());
   for (const card of WP_PANELS) card._picturesIn?.();
 };
+// A miss (no address for the card's file yet, a failed download) is tried again a minute later, not until the page reloads.
+const WP_PICS_RETRY_MS = 60000;
+const wpPicsRetry = () => setTimeout(() => {
+  wpPicsLoad = null;
+}, WP_PICS_RETRY_MS);
 const wpLoadPictures = () => {
   if (wpPics || wpPicsLoad) return;
   if (typeof globalThis.__WP_PICTURES__ === "function") {
@@ -61,11 +66,15 @@ const wpLoadPictures = () => {
   const url = wpBundleUrl();
   if (!url) {
     wpPicsLoad = Promise.resolve();
+    wpPicsRetry();
     return;
   }
   wpPicsLoad = import(new URL(`ha-wall-panel.pictures.js?v=${WP_VERSION}`, url).href).then(
     (m) => wpPicturesReady(m.default),
-    (err) => console.warn(`wall-panel-card: pictures not loaded (${err?.message ?? err}), icons shown`),
+    (err) => {
+      console.warn(`wall-panel-card: pictures not loaded (${err?.message ?? err}), icons shown`);
+      wpPicsRetry();
+    },
   );
 };
 const wpPicture = (hass, t, opts) => {

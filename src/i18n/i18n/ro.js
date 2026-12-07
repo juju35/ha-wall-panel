@@ -96,7 +96,7 @@ export default {
   type_bedroom: "Dormitor",
   type_kids: "Camera copiilor",
   type_kitchen: "Bucătărie",
-  type_dining: "Sufragerie (masă)",
+  type_dining: "Sală de mese",
   type_bathroom: "Baie",
   type_toilets: "Toaletă",
   type_hallway: "Hol",
