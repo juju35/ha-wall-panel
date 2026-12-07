@@ -180,3 +180,132 @@ test("screensaver: night follows the dark theme, always always, false never", ()
   assert.equal(W.wpSaverOn("always", false), true);
   assert.equal(W.wpSaverOn(false, true), false);
 });
+
+test("sub-types: a fixture, an appliance on a plug, a purifier, an air conditioner; their icons", () => {
+  const hass = makeHass();
+  hass.states["switch.coffee"] = { entity_id: "switch.coffee", state: "off", attributes: { friendly_name: "Coffee machine plug", device_class: "outlet" } };
+  hass.entities["switch.coffee"] = { area_id: "living_room" };
+  hass.states["climate.ac"] = { entity_id: "climate.ac", state: "cool", attributes: { friendly_name: "AC", hvac_modes: ["off", "cool", "heat"] } };
+  hass.entities["climate.ac"] = { area_id: "living_room" };
+  const tiles = W.wpRoomData(hass, roomOf(hass, "living_room")).tiles;
+  const sub = (id) => tiles.find((t) => t.id === id).sub;
+  assert.equal(sub("light.lamp").type, "floor");
+  assert.equal(sub("switch.coffee").type, "coffee");
+  assert.equal(sub("fan.purifier").icon, "mdi:air-purifier");
+  assert.equal(sub("climate.ac").type, "aircon");
+  assert.equal(sub("light.living_room_ceiling").type, "ceiling");
+  assert.equal(sub("switch.tv_plug"), null);
+  const view = W.wpTileView(hass, "en", tiles.find((t) => t.id === "switch.coffee"));
+  assert.equal(view.icon, "mdi:coffee-maker-outline");
+});
+
+test("new kinds: an EV charger (one tile, its switches left out), a pump, a printer, a mailbox and its alert", () => {
+  const hass = makeHass();
+  hass.areas.garage = { area_id: "garage", name: "Garage" };
+  hass.devices.box = { area_id: "garage", name: "Wallbox", manufacturer: "Easee" };
+  hass.devices.prn = { area_id: "garage", name: "Printer" };
+  const add = (id, state, attributes = {}, entity = {}) => {
+    hass.entities[id] = { area_id: "garage", ...entity };
+    hass.states[id] = { entity_id: id, state, attributes };
+  };
+  add("sensor.wallbox_status", "charging", {}, { device_id: "box", platform: "easee" });
+  add("sensor.wallbox_power", "7.4", { unit_of_measurement: "kW", device_class: "power" }, { device_id: "box", platform: "easee" });
+  add("switch.wallbox_paused", "off", {}, { device_id: "box", platform: "easee" });
+  add("switch.sump_pump", "on", { friendly_name: "Sump pump" });
+  add("sensor.printer_status", "printing", {}, { device_id: "prn", platform: "ipp" });
+  add("binary_sensor.mailbox", "on", { friendly_name: "Mailbox", device_class: "opening" });
+  const room = roomOf(hass, "garage");
+  const data = W.wpRoomData(hass, room);
+  const kinds = Object.fromEntries(data.tiles.map((t) => [t.id, t.kind]));
+  assert.deepEqual(plain(kinds), { "sensor.wallbox_status": "ev_charger", "switch.sump_pump": "pump", "sensor.printer_status": "printer", "binary_sensor.mailbox": "mailbox" });
+  assert.equal(W.wpTapAction({ kind: "pump" }), "toggle");
+  assert.equal(W.wpTileView(hass, "en", data.tiles.find((t) => t.kind === "ev_charger")).tone, "open");
+  assert.equal(W.wpTileView(hass, "en", data.tiles.find((t) => t.kind === "mailbox")).state, "Mail in the box");
+  assert.deepEqual(plain(W.wpRoomAlerts(hass, room, data).map((a) => a.key)), ["mail_in"]);
+  // Guessed from what is in it: the charger makes it a garage (its name already says so).
+  hass.areas.garage.name = "Box";
+  assert.equal(W.wpGuessRoomType(hass, hass.areas.garage), "garage");
+});
+
+test("room type from the devices when the name says nothing", () => {
+  const hass = makeHass();
+  hass.areas.r1 = { area_id: "r1", name: "Room 1" };
+  const add = (id, name) => {
+    hass.entities[id] = { area_id: "r1" };
+    hass.states[id] = { entity_id: id, state: "off", attributes: { friendly_name: name } };
+  };
+  add("switch.washer", "Washing machine");
+  add("light.r1", "Ceiling");
+  assert.equal(W.wpGuessRoomType(hass, hass.areas.r1), "laundry");
+  assert.equal(W.wpGuessRoomType(hass, hass.areas.living_room), "living");
+  assert.equal(roomOf(hass, "r1").type, "laundry");
+  assert.equal(roomOf(hass, "r1", { rooms: { r1: { room_type: "office" } } }).type, "office");
+});
+
+test("pictures: a standalone SVG for the devices the ha-* cards draw, none for the others", () => {
+  const hass = makeHass();
+  const tiles = W.wpRoomData(hass, roomOf(hass, "living_room")).tiles;
+  const pic = (id) => W.wpPicture(hass, tiles.find((t) => t.id === id), { night: false, animate: true });
+  for (const id of ["light.living_room_ceiling", "fan.purifier", "cover.living_room_shutter"]) {
+    const p = pic(id);
+    assert.ok(p?.doc.startsWith('<svg xmlns="http://www.w3.org/2000/svg"'), id);
+    assert.ok(!/<script/i.test(p.doc), id);
+  }
+  assert.equal(pic("switch.tv_plug"), null);
+  assert.equal(pic("media_player.living_room_tv"), null);
+  // Still: no animation runs.
+  assert.match(W.wpPicture(hass, tiles.find((t) => t.id === "fan.purifier"), { animate: false }).doc, /animation:none!important/);
+  assert.match(W.wpPicHtml(pic("fan.purifier")), /^<img class="pic k-device" src="data:image\/svg\+xml,/);
+});
+
+test("room_order: these rooms first, an area added later still shows; rooms.<area>.show shows an empty area", () => {
+  const hass = makeHass();
+  const ids = (config) => W.wpRooms(hass, config).map((r) => r.id);
+  assert.deepEqual(plain(ids({ room_order: ["entrance", "bathroom"] })), ["entrance", "bathroom", "living_room"]);
+  hass.areas.garden = { area_id: "garden", name: "Garden" };
+  assert.ok(!ids({ room_order: ["entrance"] }).includes("garden"));
+  assert.deepEqual(plain(ids({ room_order: ["entrance"], rooms: { garden: { show: true } } }).slice(0, 1)), ["entrance"]);
+  assert.ok(ids({ rooms: { garden: { show: true } } }).includes("garden"));
+});
+
+test("no false kinds: a laptop charger or an inverter is no EV charger, a heat pump no pump; an IPP printer's main sensor is one", () => {
+  const hass = makeHass();
+  const add = (id, state, attrs = {}, ent = {}) => {
+    hass.entities[id] = { area_id: "living_room", ...ent };
+    hass.states[id] = { entity_id: id, state, attributes: attrs };
+  };
+  hass.devices.lap = { area_id: "living_room", name: "Laptop charger" };
+  add("sensor.laptop_charger_state", "charging", {}, { device_id: "lap" });
+  add("sensor.laptop_charger_power", "40", { device_class: "power", unit_of_measurement: "W" }, { device_id: "lap" });
+  hass.devices.inv = { area_id: "living_room", name: "Fronius Symo" };
+  add("sensor.fronius_inverter_state", "idle", {}, { device_id: "inv", platform: "fronius" });
+  hass.devices.hp = { area_id: "living_room", name: "Heat pump" };
+  add("switch.heat_pump_silent_mode", "off", { friendly_name: "Heat pump Silent mode" }, { device_id: "hp" });
+  hass.devices.ipp = { area_id: "living_room", name: "HP OfficeJet" };
+  add("sensor.hp_officejet", "idle", { friendly_name: "HP OfficeJet" }, { device_id: "ipp", platform: "ipp" });
+  hass.devices.wb = { area_id: "living_room", name: "Garage wallbox" };
+  add("sensor.garage_wallbox_status", "charging", {}, { device_id: "wb" });
+  add("number.garage_wallbox_current_limit", "16", { unit_of_measurement: "A" }, { device_id: "wb" });
+  const kind = (id) => W.wpKind(hass, id);
+  assert.notEqual(kind("sensor.laptop_charger_state"), "ev_charger");
+  assert.notEqual(kind("sensor.fronius_inverter_state"), "ev_charger");
+  assert.equal(kind("switch.heat_pump_silent_mode"), "switch");
+  assert.equal(kind("sensor.hp_officejet"), "printer");
+  assert.equal(kind("sensor.garage_wallbox_status"), "ev_charger");
+});
+
+test("room type: hints count once per device", () => {
+  const hass = makeHass();
+  hass.areas.r2 = { area_id: "r2", name: "Room 2" };
+  hass.devices.wm = { area_id: "r2", name: "Washing machine" };
+  hass.devices.ov = { area_id: "r2", name: "Oven" };
+  hass.devices.fr = { area_id: "r2", name: "Fridge" };
+  const add = (id, dev) => {
+    hass.entities[id] = { device_id: dev };
+    hass.states[id] = { entity_id: id, state: "off", attributes: {} };
+  };
+  for (const n of ["a", "b", "c", "d", "e"]) add(`sensor.washer_${n}`, "wm");
+  add("sensor.oven_state", "ov");
+  add("sensor.fridge_state", "fr");
+  assert.equal(W.wpGuessRoomType(hass, hass.areas.r2), "kitchen");
+});

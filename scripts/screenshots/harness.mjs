@@ -7,6 +7,15 @@ import { chromium } from "playwright";
 export const root = fileURLToPath(new URL("../..", import.meta.url));
 let bundle;
 const cardJs = () => (bundle ??= readFileSync(`${root}dist/ha-wall-panel.js`, "utf8"));
+// The pictures chunk, given to the page beforehand (injected as content, the card has no URL to fetch it from). Its
+// pictures are drawn still: an <img>'s own animations cannot be paused, and the comparison is exact.
+let pictures;
+const picturesJs = () =>
+  (pictures ??= `${readFileSync(`${root}dist/ha-wall-panel.pictures.js`, "utf8").replace("export default ", "const wpPicturesChunk = ")}
+globalThis.__WP_PICTURES__ = (deps) => {
+  const lib = wpPicturesChunk(deps);
+  return { wpPicture: (hass, t, opts) => lib.wpPicture(hass, t, { ...opts, animate: false }) };
+};`);
 
 // Every mdi:* icon the card or the mock data can use, as SVG paths for the <ha-icon> stand-in.
 export const iconsFor = (extra = []) => {
@@ -87,6 +96,7 @@ export const render = async (browser, s, hass, icons = iconsFor()) => {
   page.on("pageerror", (err) => console.error(`pageerror (${s.file}): ${err.message}`));
   await page.setContent(pageHtml(s.theme, s.w, s.h));
   await page.addScriptTag({ content: haIcon(icons) });
+  await page.addScriptTag({ content: picturesJs() });
   await page.addScriptTag({ content: cardJs() });
   await page.evaluate(
     ({ hass, s }) => {
@@ -112,6 +122,8 @@ export const render = async (browser, s, hass, icons = iconsFor()) => {
     },
     { hass, s },
   );
+  // The pictures (data: URLs) decoded before the shot.
+  await page.waitForFunction(() => [...(document.querySelector("wall-panel-card")?.shadowRoot?.querySelectorAll("img") || [])].every((i) => i.complete));
   await page.waitForTimeout(500);
   return { page, context };
 };

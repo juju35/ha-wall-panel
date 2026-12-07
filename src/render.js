@@ -101,10 +101,12 @@ const wpEnvChips = (lang, env, skip = []) => {
   return out.slice(0, 2);
 };
 
-// { tone, icon, ring, value, unit, label, chips, action: [icon, text, act] , id }
-const wpHeroView = (hass, lang, room, data, hero) => {
+// { tone, icon, ring, value, unit, label, chips, action: [icon, text, act], id, pic, art }
+// `opts.pic(tile)`: the device's picture (the card's cached wpPicture), shown in place of the ring.
+const wpHeroView = (hass, lang, room, data, hero, opts = {}) => {
   const env = data.env;
   if (!hero) return null;
+  const picOf = (t) => (opts.pic ? opts.pic(t) : null);
   switch (hero.type) {
     case "temperature": {
       const t = env.temperature;
@@ -138,8 +140,19 @@ const wpHeroView = (hass, lang, room, data, hero) => {
         label: wpT(lang, "humid"),
         chips: wpEnvChips(lang, env, ["humidity"]),
       };
-    case "leak":
-      return { tone: "alert", icon: hero.key ? "mdi:smoke-detector-variant-alert" : "mdi:water-alert", value: wpT(lang, hero.key || "leak"), words: true, label: wpCleanName(wpName(hass, hero.id), room.name), id: hero.id, chips: [] };
+    case "leak": {
+      const lt = data.tiles.find((x) => x.id === hero.id) || { id: hero.id, kind: hero.key ? "safety" : "leak", group: [] };
+      return {
+        tone: "alert",
+        icon: hero.key ? "mdi:smoke-detector-variant-alert" : "mdi:water-alert",
+        value: wpT(lang, hero.key || "leak"),
+        words: true,
+        label: wpCleanName(wpName(hass, hero.id), room.name),
+        id: hero.id,
+        chips: [],
+        pic: picOf(lt),
+      };
+    }
     default:
       break;
   }
@@ -148,12 +161,12 @@ const wpHeroView = (hass, lang, room, data, hero) => {
   const t = data.tiles.find((x) => x.id === hero.id) || { id: hero.id, kind: wpKind(hass, hero.id) || "other", name: wpCleanName(wpName(hass, hero.id), room.name) };
   const v = wpTileView(hass, lang, t);
   const a = st.attributes || {};
-  const base = { tone: v.tone, icon: v.icon, id: hero.id, label: v.name, chips: [] };
+  const base = { tone: v.tone, icon: v.icon, id: hero.id, label: v.name, chips: [], pic: picOf(t) };
   if (t.kind === "climate" && a.current_temperature != null) {
     const action = a.hvac_action ? wpAttr(hass, st, "hvac_action", a.hvac_action) : wpState(hass, st);
     return {
       ...base,
-      ring: (a.current_temperature - 14) / 14,
+      ring: base.pic ? null : (a.current_temperature - 14) / 14,
       value: wpNum(lang, a.current_temperature),
       unit: "°",
       label: a.temperature != null ? `${action} → ${wpNum(lang, a.temperature)}°` : action,
@@ -172,8 +185,11 @@ const wpHeroView = (hass, lang, room, data, hero) => {
   }
   if (t.kind === "media_player") {
     const title = a.media_title || wpState(hass, st);
+    // What is playing: its artwork (Home Assistant's own proxy of it), when the player gives one.
+    const art = st.state === "playing" || st.state === "paused" ? a.entity_picture_local || a.entity_picture : null;
     return {
       ...base,
+      art: typeof art === "string" && art.startsWith("/") ? art : null,
       value: title,
       words: true,
       label: [a.media_artist, a.app_name || a.source, v.name].filter(Boolean).slice(0, 2).join(" · "),
@@ -185,7 +201,14 @@ const wpHeroView = (hass, lang, room, data, hero) => {
 
 const wpHeroHtml = (h, tall = false) => {
   if (!h) return "";
-  const ring = h.ring != null ? `<div class="ring">${wpRing(h.ring)}<span>${wpIc(h.icon)}</span></div>` : `<div class="ring solo"><span>${wpIc(h.icon)}</span></div>`;
+  // The device's picture (or what is playing) in place of the ring: as its own card draws it, animated the same way.
+  const ring = h.art
+    ? `<div class="hpic art"><img class="pic" src="${wpEsc(h.art)}" alt="" aria-hidden="true" draggable="false"></div>`
+    : h.pic
+      ? `<div class="hpic">${wpPicHtml(h.pic)}</div>`
+      : h.ring != null
+        ? `<div class="ring">${wpRing(h.ring)}<span>${wpIc(h.icon)}</span></div>`
+        : `<div class="ring solo"><span>${wpIc(h.icon)}</span></div>`;
   const words = h.words || String(h.value).length > 6;
   const chips = h.chips?.length ? `<div class="hchips">${h.chips.join("")}</div>` : "";
   const act = h.action ? `<button class="hact" data-hero-act="${h.action[2]}" aria-label="${wpEsc(h.action[1])}">${wpIc(h.action[0])}<span>${wpEsc(h.action[1])}</span></button>` : "";

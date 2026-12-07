@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.3.0 - 2026-12-08
+
+### Features
+- **Pictures of the ha-* cards**: the hero and the head of the controls popup show the device as its own card draws and animates it — lamps (ha-light-card), locks (ha-smartlock-card), robot vacuums and mowers (ha-vacuum-card, ha-mower-card), heaters (ha-heating-card), fans, purifiers, air conditioners and humidifiers (ha-climate-air-card), appliances (ha-smart-appliance-card, ha-power-device-card), water heaters, detectors, doors and windows, EV chargers, pumps, printers, mailboxes. The popup opens on the 90 px illustrated band (the room's wall and floor). What is playing shows its artwork in the hero. The pictures are a file of their own, `ha-wall-panel.pictures.js`, loaded the first time one is needed.
+- **Sub-types**: a light's fixture, the appliance on a plug, an appliance's kind, a purifier, an air conditioner are recognised from their names and models (the tables of the ha-* cards): their own icon on the tile, their picture.
+- **New kinds**: EV chargers (one tile per charger, its switches left out), pumps, printers and 3D printers, mailboxes (mail in the box shows on the home screen).
+- **Room type from the devices**: an area whose name says nothing gets the type its devices point to (a washing machine → laundry, an oven → kitchen, a wallbox → garage…).
+- **Room settings on the panel**: press and hold a room in the bar (or its banner) — picture, hero, order in the bar, shown or left out, hidden tiles shown again, reset; saved to the dashboard (`rooms`, `room_order`, `exclude_areas`).
+- `room_order`: these rooms first, every other one after them (an area added later still shows); `rooms.<area>.show: true` shows an area with nothing to show.
+- **Setup screen**: press and hold the home banner (or Home in the bar) — every room as detected with its tiles, reordered or opened; the areas left out, shown again.
+- **Visual editor** in sections (screen, rooms, always-on panel, look), with the rooms detection finds, the per-room settings already set and how to change them on the panel.
+
+### Maintenance
+- `scripts/i18n-src.py` writes the per-language files of `src/i18n/i18n/`.
+
 ## 1.2.3 - 2026-12-03
 
 ### Fixes

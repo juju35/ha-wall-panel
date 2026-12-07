@@ -98,11 +98,20 @@ const wpDetailBody = (hass, lang, t) => {
   }
 };
 
-const wpDetailHtml = (hass, lang, t, room) => {
+// The controls popup. `opts`: { pic (the device's picture), night } — with a picture, its head is the 90 px illustrated
+// band of the ha-* cards: the room's wall and floor, the device drawn as on its own card at the right.
+const wpDetailHtml = (hass, lang, t, room, opts = {}) => {
   const v = wpTileView(hass, lang, t);
   const members = t.group?.length ? `<div class="meta">${wpEsc(t.group.map((g) => wpCleanName(wpName(hass, g), room.name)).join(" · "))}</div>` : "";
-  return `<div class="sheet" role="dialog" aria-modal="true" aria-label="${wpEsc(v.name)}">
-<div class="shead"><span class="sbadge t-${v.tone}">${wpIc(v.icon)}</span><div class="stt"><div class="nm">${wpEsc(v.name)}</div><div class="sub">${wpEsc(room.name)} · ${wpEsc(v.state)}</div></div><button class="round" data-close aria-label="${wpEsc(wpT(lang, "close"))}">${wpIc("mdi:close")}</button></div>
+  // A cover already has its picture under the head, with its position.
+  const pic = t.kind === "cover" || v.na ? null : opts.pic;
+  const head = `<div class="shead"><span class="sbadge t-${v.tone}">${wpIc(v.icon)}</span><div class="stt"><div class="nm">${wpEsc(v.name)}</div><div class="sub">${wpEsc(room.name)} · ${wpEsc(v.state)}</div></div><button class="round" data-close aria-label="${wpEsc(wpT(lang, "close"))}">${wpIc("mdi:close")}</button></div>`;
+  const type = room.type || "none";
+  const band = pic
+    ? `<div class="sband${opts.night ? " night" : ""}" style="background:${(RC_WALLS[type] || RC_WALLS.none)[opts.night ? 1 : 0]}"><div class="sart ${pic.kind}">${wpPicHtml(pic)}</div><div class="ground g-${rcFloorOf(type)}"></div>${head}</div>`
+    : head;
+  return `<div class="sheet${pic ? " art" : ""}" role="dialog" aria-modal="true" aria-label="${wpEsc(v.name)}">
+${band}
 ${members}${v.na ? "" : wpDetailBody(hass, lang, t)}
 <div class="efoot"><button class="link" data-more>${wpIc("mdi:information-outline")}${wpEsc(wpT(lang, "more_info"))}</button><span class="sp"></span><button class="link" data-edit>${wpIc("mdi:tune-variant")}${wpEsc(wpT(lang, "customize_btn"))}</button></div></div>`;
 };
@@ -125,13 +134,7 @@ const wpEditHtml = (hass, lang, t, ctx) => {
     .map((x) => `<button class="pc${inGroup.has(x.id) ? " on" : ""}" data-group="${wpEsc(x.id)}"${inGroup.has(x.id) ? ' aria-pressed="true"' : ""}>${inGroup.has(x.id) ? wpIc("mdi:check") : ""}${wpEsc(x.name)}</button>`)
     .join("");
   const where = t.auto ? wpT(lang, "detected", { room: room.name }) : wpT(lang, "added", { room: room.name });
-  const note = ctx.yaml
-    ? `<div class="meta">${wpEsc(wpT(lang, ctx.canSave ? "save_failed" : "yaml_hint"))}</div><pre class="yaml">${wpEsc(ctx.yaml)}</pre>`
-    : ctx.status
-      ? `<div class="meta ok">${wpIc("mdi:check")} ${wpEsc(ctx.status)}</div>`
-      : !ctx.canSave
-        ? `<div class="meta">${wpEsc(wpT(lang, "admin_only"))}</div>`
-        : "";
+  const note = wpSaveNote(lang, ctx);
   return `<div class="sheet edit" role="dialog" aria-modal="true" aria-label="${wpEsc(wpT(lang, "customize"))}">
 <div class="ehead"><div><div class="eti">${wpEsc(wpT(lang, "customize"))}</div><div class="sub">${wpIc(t.auto ? "mdi:auto-fix" : "mdi:playlist-plus")}${wpEsc(where)}</div></div><button class="round" data-close aria-label="${wpEsc(wpT(lang, "close"))}">${wpIc("mdi:close")}</button></div>
 <div class="preview" aria-hidden="true">${wpTileHtml(hass, lang, { ...t, large: false })}</div>
@@ -146,4 +149,78 @@ const wpEditHtml = (hass, lang, t, ctx) => {
 </div>
 ${note}
 <div class="efoot"><span class="meta"><code>${wpEsc(t.id)}</code> · ${wpEsc(wpT(lang, "counts", { d: data.detected, h: data.hidden }))}</span><button class="link" data-reset>${wpIc("mdi:restore")}${wpEsc(wpT(lang, "reset"))}</button></div></div>`;
+};
+
+// The note under a settings popup: saved, the YAML to paste (a non-admin user, a YAML-mode dashboard), admins only.
+const wpSaveNote = (lang, ctx) =>
+  ctx.yaml
+    ? `<div class="meta">${wpEsc(wpT(lang, ctx.canSave ? "save_failed" : "yaml_hint"))}</div><pre class="yaml">${wpEsc(ctx.yaml)}</pre>`
+    : ctx.status
+      ? `<div class="meta ok">${wpIc("mdi:check")} ${wpEsc(ctx.status)}</div>`
+      : !ctx.canSave
+        ? `<div class="meta">${wpEsc(wpT(lang, "admin_only"))}</div>`
+        : "";
+
+const WP_ROOM_TYPE_LIST = ["living", "bedroom", "kids", "kitchen", "dining", "bathroom", "toilets", "hallway", "entry", "office", "laundry", "garage", "none"];
+
+// The room settings popup (press and hold a room in the bar, or the room's banner). `ctx`: { room, data, rooms, config,
+// guessed (the type detection gives), canSave, yaml, status }.
+const wpRoomEditHtml = (hass, lang, ctx) => {
+  const { room, data, rooms, config } = ctx;
+  const o = config.rooms?.[room.id] || {};
+  const typeSet = o.room_type && o.room_type !== "auto" ? o.room_type : "auto";
+  const chip = (attr, value, text, on, icon = "") =>
+    `<button class="pc${on ? " on" : ""}" ${attr}="${wpEsc(value)}"${on ? ' aria-pressed="true"' : ""}>${on ? wpIc("mdi:check") : icon ? wpIc(icon) : ""}${wpEsc(text)}</button>`;
+  const types = [
+    chip("data-rtype", "auto", wpT(lang, "type_auto", { type: wpTypeLabel(lang, ctx.guessed) }), typeSet === "auto"),
+    ...WP_ROOM_TYPE_LIST.map((k) => chip("data-rtype", k, wpT(lang, `type_${k}`), typeSet === k, WP_ROOM_ICONS[k])),
+  ].join("");
+  const heroSet = o.hero === false || o.hero === "none" ? "none" : typeof o.hero === "string" && o.hero.includes(".") ? o.hero : "auto";
+  // Auto follows the card's `hero`: said so when that is none for every room.
+  const globalNone = config.hero === false || config.hero === "none";
+  const heroes = [
+    chip("data-rhero", "auto", globalNone ? wpT(lang, "type_auto", { type: wpT(lang, "none") }) : wpT(lang, "auto"), heroSet === "auto"),
+    chip("data-rhero", "none", wpT(lang, "none"), heroSet === "none"),
+    ...data.tiles.slice(0, 10).map((t) => chip("data-rhero", t.id, t.name, heroSet === t.id)),
+  ].join("");
+  const i = rooms.findIndex((r) => r.id === room.id);
+  const hidden = (o.hide || []).filter((id) => hass.states?.[id]);
+  const hiddenChips = hidden.map((id) => chip("data-unhide", id, wpCleanName(wpName(hass, id), room.name), false, "mdi:eye-off-outline")).join("");
+  return `<div class="sheet edit room" role="dialog" aria-modal="true" aria-label="${wpEsc(wpT(lang, "room_settings"))}">
+<div class="ehead"><span class="sbadge idle">${wpIc(room.icon)}</span><div><div class="eti">${wpEsc(room.name)}</div><div class="sub">${wpIc("mdi:tune-variant")}${wpEsc(wpT(lang, "room_settings"))}</div></div><button class="round" data-close aria-label="${wpEsc(wpT(lang, "close"))}">${wpIc("mdi:close")}</button></div>
+<div class="field col"><div class="flabel">${wpEsc(wpT(lang, "room_picture"))}</div><div class="pcs wrap">${types}</div></div>
+<div class="field col"><div class="flabel">${wpEsc(wpT(lang, "size_hero"))}</div><div class="pcs wrap">${heroes}</div></div>
+<div class="sws">
+<div class="swr">${wpIc("mdi:swap-vertical")}<span>${wpEsc(wpT(lang, "order"))}<small>${wpEsc(wpT(lang, "order_help", { n: i + 1, total: rooms.length }))}</small></span><button class="round" data-rmove="-1"${i <= 0 ? " disabled" : ""} aria-label="${wpEsc(wpT(lang, "move_up"))}">${wpIc("mdi:arrow-up")}</button><button class="round" data-rmove="1"${i < 0 || i >= rooms.length - 1 ? " disabled" : ""} aria-label="${wpEsc(wpT(lang, "move_down"))}">${wpIc("mdi:arrow-down")}</button></div>
+<label class="swr">${wpIc("mdi:eye-outline")}<span>${wpEsc(wpT(lang, "show_room"))}<small>${wpEsc(wpT(lang, "show_room_help"))}</small></span><input type="checkbox" class="sw" role="switch" data-rshow checked></label>
+</div>
+${hidden.length ? `<div class="field col"><div class="flabel">${wpEsc(wpT(lang, "hidden_tiles"))}</div><div class="pcs wrap">${hiddenChips}</div></div>` : ""}
+${wpSaveNote(lang, ctx)}
+<div class="efoot"><span class="meta"><code>${wpEsc(room.id)}</code> · ${wpEsc(wpT(lang, "counts", { d: data.detected, h: data.hidden }))}</span><button class="link" data-rreset>${wpIc("mdi:restore")}${wpEsc(wpT(lang, "reset"))}</button></div></div>`;
+};
+
+// The setup screen (press and hold the home banner): every room as detected, how many tiles, its picture, its order;
+// the areas left out, to show again. `ctx`: { rooms, datas (Map), left ([{ id, name, icon, why }]), canSave, yaml, status }.
+const wpSetupHtml = (hass, lang, ctx) => {
+  const { rooms, datas, left } = ctx;
+  const devices = rooms.reduce((n, r) => n + (datas.get(r.id)?.tiles.length || 0), 0);
+  const rows = rooms
+    .map((r, i) => {
+      const d = datas.get(r.id);
+      const line = `${wpTypeLabel(lang, r.type)} · ${wpT(lang, "room_line", { n: d?.tiles.length ?? 0, h: d?.hidden ?? 0 })}`;
+      return `<div class="srow" data-sroom="${wpEsc(r.id)}"><span class="sbadge idle">${wpIc(r.icon)}</span><button class="stx" data-sopen="${wpEsc(r.id)}"><span class="nm">${wpEsc(r.name)}</span><span class="meta">${wpEsc(line)}</span></button><button class="round" data-smove="-1"${i === 0 ? " disabled" : ""} aria-label="${wpEsc(`${r.name} · ${wpT(lang, "move_up")}`)}">${wpIc("mdi:arrow-up")}</button><button class="round" data-smove="1"${i === rooms.length - 1 ? " disabled" : ""} aria-label="${wpEsc(`${r.name} · ${wpT(lang, "move_down")}`)}">${wpIc("mdi:arrow-down")}</button></div>`;
+    })
+    .join("");
+  const leftRows = left
+    .map(
+      (a) =>
+        `<div class="srow off"><span class="sbadge idle">${wpIc(a.icon)}</span><div class="stx"><span class="nm">${wpEsc(a.name)}</span><span class="meta">${wpEsc(wpT(lang, a.why))}</span></div><button class="pc" data-sshow="${wpEsc(a.id)}">${wpIc("mdi:eye-outline")}${wpEsc(wpT(lang, "show_btn"))}</button></div>`,
+    )
+    .join("");
+  return `<div class="sheet edit setup" role="dialog" aria-modal="true" aria-label="${wpEsc(wpT(lang, "setup"))}">
+<div class="ehead"><span class="sbadge idle">${wpIc("mdi:tablet-dashboard")}</span><div><div class="eti">${wpEsc(wpT(lang, "setup"))}</div><div class="sub">${wpIc("mdi:auto-fix")}${wpEsc(wpT(lang, "setup_sub", { r: rooms.length, d: devices }))}</div></div><button class="round" data-close aria-label="${wpEsc(wpT(lang, "close"))}">${wpIc("mdi:close")}</button></div>
+<div class="slist">${rows}</div>
+${left.length ? `<div class="flabel wide">${wpEsc(wpT(lang, "left_out"))}</div><div class="slist">${leftRows}</div>` : ""}
+${wpSaveNote(lang, ctx)}
+<div class="meta">${wpEsc(wpT(lang, "setup_hint"))}</div></div>`;
 };

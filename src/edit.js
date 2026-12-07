@@ -74,18 +74,71 @@ const wpApplyEdit = (rooms, roomId, id, edit, auto = true) => {
   return wpTidy(out);
 };
 
+// ── Room settings: picture, hero, order, shown or left out, hidden tiles (the room popup and the setup screen) ──
+// `part`: { rooms, areas, exclude_areas, room_order } as the card has them; `order`: the room IDs as the panel lists them.
+// edit: { type } | { hero: auto|none|<entity> } | { move: -1|1 } | { show: bool } | { unhide: id } | { reset: true }
+// Returns a new part; `areas`, `exclude_areas` and `room_order` are null when they should leave the configuration.
+// Nothing here freezes the list of rooms: the order goes to `room_order` (an area added later still shows, after them),
+// an empty area shown on purpose to `rooms.<area>.show`; `areas` is changed only when the configuration already has it.
+const wpApplyRoomEdit = (part, roomId, edit, order = []) => {
+  const rooms = wpClone(part.rooms);
+  let areas = Array.isArray(part.areas) && part.areas.length ? [...part.areas] : null;
+  let exclude = Array.isArray(part.exclude_areas) ? [...part.exclude_areas] : [];
+  let roomOrder = Array.isArray(part.room_order) && part.room_order.length ? [...part.room_order] : null;
+  const o = (rooms[roomId] ||= {});
+  if (edit.reset) delete rooms[roomId];
+  else if ("type" in edit) {
+    if (!edit.type || edit.type === "auto") delete o.room_type;
+    else o.room_type = edit.type;
+  } else if ("hero" in edit) {
+    if (!edit.hero || edit.hero === "auto") delete o.hero;
+    else o.hero = edit.hero === "none" ? false : edit.hero;
+  } else if (edit.move) {
+    // The panel's list with this room one place earlier or later: in `areas` when the configuration lists them, else in
+    // `room_order`.
+    const list = [...order];
+    const i = list.indexOf(roomId);
+    const j = i + edit.move;
+    if (i >= 0 && j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]];
+    if (areas) areas = [...list, ...areas.filter((a) => !list.includes(a))];
+    else roomOrder = list;
+  } else if ("show" in edit) {
+    exclude = exclude.filter((a) => a !== roomId);
+    if (!edit.show) {
+      exclude.push(roomId);
+      if (areas) areas = areas.filter((a) => a !== roomId);
+      delete o.show;
+    } else if (areas) {
+      if (!areas.includes(roomId)) areas.push(roomId);
+    } else if (!order.includes(roomId)) o.show = true;
+  } else if (edit.unhide) {
+    wpList(o, "hide");
+    o.hide = wpDrop(o.hide, edit.unhide);
+  }
+  if (rooms[roomId] && !Object.keys(rooms[roomId]).length) delete rooms[roomId];
+  return { rooms: wpTidy(rooms), areas: areas?.length ? areas : null, exclude_areas: exclude.length ? exclude : null, room_order: roomOrder };
+};
+
 // Finds where the card's options live in a dashboard configuration and returns a patched copy, or null.
-const wpPatchLovelace = (lovelace, rooms) => {
+// `extra`: other options to write (areas, exclude_areas); a null value takes the option out.
+const wpPatchLovelace = (lovelace, rooms, extra = {}) => {
   const out = wpClone(lovelace);
+  const apply = (node) => {
+    node.rooms = rooms;
+    for (const [k, v] of Object.entries(extra)) {
+      if (v == null) delete node[k];
+      else node[k] = v;
+    }
+  };
   if (out.strategy?.type === WP_STRATEGY) {
-    out.strategy.rooms = rooms;
+    apply(out.strategy);
     return out;
   }
   let done = false;
   const walk = (node) => {
     if (done || !node || typeof node !== "object") return;
     if (!Array.isArray(node) && node.type === `custom:${WP_TAG}`) {
-      node.rooms = rooms;
+      apply(node);
       done = true;
       return;
     }
@@ -95,10 +148,12 @@ const wpPatchLovelace = (lovelace, rooms) => {
   return done ? out : null;
 };
 
-// `rooms:` as YAML, for a dashboard the panel cannot save itself.
-const wpYaml = (rooms) => {
+// `rooms:` (and `areas:` / `exclude_areas:` when given) as YAML, for a dashboard the panel cannot save itself.
+const wpYaml = (rooms, extra = {}) => {
   const q = (s) => (/^[\w.-]+$/.test(s) ? s : JSON.stringify(s));
-  const lines = ["rooms:"];
+  const lines = [];
+  for (const [k, v] of Object.entries(extra)) if (Array.isArray(v) && v.length) lines.push(`${k}: [${v.map(q).join(", ")}]`);
+  lines.push("rooms:");
   for (const [rid, o] of Object.entries(rooms)) {
     lines.push(`  ${q(rid)}:`);
     for (const [k, v] of Object.entries(o)) {

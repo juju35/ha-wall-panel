@@ -64,7 +64,13 @@ carries the new version, updated together in one commit:
 A **dashboard plugin** (Marketplace category Dashboard): a dashboard strategy `custom:wall-panel`, a view strategy and
 the card `custom:wall-panel-card`, for small wall panels (NSPanel Pro, Shelly Wall Display). It works on any entity,
 so there is no "Supported integrations" section. `src/scene.js` (ha-room-card) and `src/cover-scene.js`
-(ha-cover-card) are **copies** — keep them in step by hand, never import across repos.
+(ha-cover-card) are **copies** — keep them in step by hand, never import across repos. So are `src/kinds/wp-kinds.js`
+(kind tables of ha-light-card, ha-power-device-card, ha-ev-charger-card) and `src/pictures/wp-art-*.js` (the
+illustrations of the ha-* cards), each wrapped in its own scope (`const WP_ART_X = (() => { … })();`).
+- `src/pictures/` is built into its own file, `dist/ha-wall-panel.pictures.js` (ES module, `export default (deps) =>
+  { wpPicture }`), loaded on demand by `src/kinds/kinds.js`; the helpers it takes from the card are `PICTURE_DEPS` in
+  `scripts/build.mjs`. Pictures are standalone SVG documents shown as `<img>` (their styles, ids and animations stay
+  their own); the screenshot harness and the tests give the chunk beforehand (`__WP_PICTURES__`), drawn still.
 - Small, slow screens: keep the card one element, rooms switched in place, parts written only when changed.
 - No horizontal swipe gestures (the Shelly launcher uses them), no sliders; touch targets ≥ 44 px, tiles ≥ 64 px.
 
@@ -76,8 +82,8 @@ so there is no "Supported integrations" section. `src/scene.js` (ha-room-card) a
 ## Translations
 - English is the source. Keep every language in sync when a user-facing string changes.
 - Languages to keep in sync: en, fr, de, es, it, nl, pt, pl, sr, sr-Latn, ro, da, sv, bg, ru, uk, hu, sk, cs, sl, lv, el (no Irish or Maltese).
-- The strings live in `scripts/i18n-src.py`, which writes `src/i18n.js` — edit the script and run
-  `python3 scripts/i18n-src.py`, never `src/i18n.js` by hand. The build splits the non-English languages into
+- The strings live in `scripts/i18n-src.py`, which writes `src/i18n/i18n/<lang>.js` — edit the script and run
+  `python3 scripts/i18n-src.py`, never the language files by hand. The build splits the non-English languages into
   `dist/ha-wall-panel.i18n.<lang>.js` (`scripts/i18n-split.mjs`). Device states use `hass.formatEntityState`.
 
 ## Screenshots — do not edit or commit them by hand

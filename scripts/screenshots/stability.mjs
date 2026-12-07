@@ -156,6 +156,39 @@ for (const theme of ["dark", "light"]) {
   await context.close();
 }
 
+// Press and hold: a room in the bar opens its settings, the home banner the setup screen; a tap there changes the
+// room's picture, kept in the configuration the panel saves.
+{
+  const { page, context } = await render(browser, { file: "hold", theme: "light", w: 480, h: 480, room: "living_room" }, hass);
+  const hold = async (sel) => {
+    const at = await page.evaluate((q) => {
+      const r = document.querySelector("wall-panel-card").shadowRoot.querySelector(q).getBoundingClientRect();
+      return { x: r.x + Math.min(40, r.width / 2), y: r.y + r.height / 2 };
+    }, sel);
+    await page.mouse.move(at.x, at.y);
+    await page.mouse.down();
+    await page.waitForTimeout(700);
+    await page.mouse.up();
+    await page.waitForTimeout(100);
+  };
+  await hold('.ni[data-room="kitchen"]');
+  const room = await page.evaluate(() => document.querySelector("wall-panel-card")._popup);
+  check(room?.kind === "room" && room.id === "kitchen", `press and hold a room in the bar: its settings (${room?.kind} ${room?.id})`);
+  await page.evaluate(() => document.querySelector("wall-panel-card").shadowRoot.querySelector('[data-rtype="laundry"]').click());
+  const type = await page.evaluate(() => document.querySelector("wall-panel-card")._rooms?.kitchen?.room_type);
+  check(type === "laundry", `room settings: the picture chosen is kept (${type})`);
+  await page.evaluate(() => {
+    const el = document.querySelector("wall-panel-card");
+    el._popup = null;
+    el._room = "home";
+    el._render();
+  });
+  await hold(".banner");
+  const setup = await page.evaluate(() => document.querySelector("wall-panel-card")._popup?.kind);
+  check(setup === "setup", `press and hold the home banner: the setup screen (${setup})`);
+  await context.close();
+}
+
 await browser.close();
 if (failures.length) {
   console.error(`${failures.length} stability check(s) failed`);
