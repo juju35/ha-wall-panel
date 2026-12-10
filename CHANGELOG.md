@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.3.2 - 2026-12-10
+
+### Fixes
+- Translations: a panel built before its language had loaded (a view kept in cache, a cold start of the mobile app) is now redrawn in that language once it is in, attached to the page or not; a language file that fails to load is fetched again (after 1, 2, 4, 8 then 16 s); the language picked in Home Assistant is fetched at start-up as well as the page's. The visual editor's list of detected rooms follows too.
+- Buttons follow the ha-* charter: the hero action, the popup buttons, the presets and the size selector are outlined on a see-through face (accent outline and icon for the active one, 18 px radius), with no fill; the active room of the navigation is underlined instead of a filled pill.
+
 ## 1.3.1 - 2026-12-10
 
 ### Fixes

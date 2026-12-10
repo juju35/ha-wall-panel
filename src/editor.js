@@ -70,9 +70,10 @@ class WallPanelCardEditor extends HTMLElement {
     this._form.hass = this._hass;
     this._form.schema = this._schema();
     this._form.computeLabel = (s) => (s.name ? wpT(lang, `ed_${s.name}`) : s.title);
-    // Detection is read again when the registries, the language or the configuration change, not on every state.
+    // Detection is read again when the registries, the language or the configuration change, not on every state, and
+    // once the language's texts are in (scripts/i18n-split.mjs fills them in place after a first render in English).
     const h = this._hass;
-    const key = [h.entities, h.devices, h.areas, lang, this._config];
+    const key = [h.entities, h.devices, h.areas, lang, Object.keys(WP_I18N[lang] || {}).length, this._config];
     if (!this._foundKey || key.some((k, i) => k !== this._foundKey[i])) {
       this._foundKey = key;
       const found = wpEditorFound(h, lang, this._config);
