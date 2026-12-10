@@ -96,6 +96,20 @@ const WP_WIDE_MIN = 1000;
 // Whether the night screensaver shows: `screensaver` night (with Home Assistant's dark theme) | always | false.
 const wpSaverOn = (mode, dark) => mode === "always" || ((mode ?? "night") === "night" && !!dark);
 
+// A text's whole width (px, fractional), cut or not: its text measured by a range, which neither the ellipsis nor the
+// box clips — scrollWidth and clientWidth are whole pixels, so a text cut by less than one went unseen.
+const wpTextWidth = (el) => {
+  let w = 0;
+  try {
+    const range = el.ownerDocument.createRange();
+    range.selectNodeContents(el);
+    w = range.getBoundingClientRect().width;
+  } catch {
+    // No range (an old engine): the box's measures below.
+  }
+  return Math.max(w, el.scrollWidth > el.clientWidth ? el.scrollWidth : el.getBoundingClientRect().width);
+};
+
 class WallPanelCard extends HTMLElement {
   static getConfigElement() {
     return document.createElement(`${WP_TAG}-editor`);
@@ -478,7 +492,7 @@ class WallPanelCard extends HTMLElement {
     if (!title || !b.querySelector(".pill")) return;
     b.removeAttribute("data-wrap");
     // The title gives way first (min-width 0): it is cut when the pill does not fit beside it.
-    if (title.scrollWidth > title.clientWidth + 1) b.setAttribute("data-wrap", "");
+    if (wpTextWidth(title) > title.getBoundingClientRect().width + 0.05) b.setAttribute("data-wrap", "");
   }
 
   // The picture of a tile's device (pictures.js), drawn again only when its state (or a grouped one's), the theme or the
