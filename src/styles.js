@@ -122,8 +122,8 @@ ha-icon { display: inline-flex; }
 .hc ha-icon { color: var(--t); }
 .hc.t-warm, .hc.t-ok, .hc.t-open { color: var(--t); background: color-mix(in srgb, var(--t) 12%, transparent); }
 /* Buttons (ha-* charter): an outline on a see-through face; the main action and the active one with an accent outline,
-   the icon in the accent colour and the text 40 % accent. */
-.hact { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 18px; font-size: 13px; font-weight: 500;
+   the icon in the accent colour and the text 40 % accent. Text at 14-15 px: a wall panel is read from afar. */
+.hact { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 18px; font-size: 15px; font-weight: 500;
   cursor: pointer; background: transparent; border: 1px solid color-mix(in srgb, var(--acc) 60%, transparent); color: color-mix(in srgb, var(--acc) 40%, var(--tx)); --mdc-icon-size: 20px; }
 .hact ha-icon { color: var(--acc); }
 .hact:hover, .gbtn:hover, .pc:hover, .seg button:hover { background: color-mix(in srgb, var(--acc) 8%, transparent); border-color: color-mix(in srgb, var(--acc) 40%, transparent); }
@@ -241,7 +241,7 @@ ha-icon { display: inline-flex; }
 .field.col .flabel { width: auto; }
 .pcs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .pcs.wrap { flex-wrap: wrap; overflow: visible; }
-.pc { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 13px; border-radius: 18px; font-size: 13px; font-weight: 500;
+.pc { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 13px; border-radius: 18px; font-size: 14px; font-weight: 500;
   color: var(--tx); background: transparent; border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent); cursor: pointer; --mdc-icon-size: 16px; }
 .pc.on { border-color: color-mix(in srgb, var(--acc) 60%, transparent); color: color-mix(in srgb, var(--acc) 40%, var(--tx)); }
 .pc.on ha-icon { color: var(--acc); }
