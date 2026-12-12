@@ -121,8 +121,12 @@ ha-icon { display: inline-flex; }
   background: color-mix(in srgb, var(--idle) 10%, transparent); --t: var(--idle); --mdc-icon-size: 15px; }
 .hc ha-icon { color: var(--t); }
 .hc.t-warm, .hc.t-ok, .hc.t-open { color: var(--t); background: color-mix(in srgb, var(--t) 12%, transparent); }
-.hact { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 15px; font-weight: 600;
-  cursor: pointer; color: var(--acc); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 55%, transparent); background: color-mix(in srgb, var(--acc) 6%, transparent); --mdc-icon-size: 20px; }
+/* Buttons (ha-* charter): an outline on a see-through face; the main action and the active one with an accent outline,
+   the icon in the accent colour and the text 40 % accent. Text at 14-15 px: a wall panel is read from afar. */
+.hact { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border-radius: 18px; font-size: 15px; font-weight: 500;
+  cursor: pointer; background: transparent; border: 1px solid color-mix(in srgb, var(--acc) 60%, transparent); color: color-mix(in srgb, var(--acc) 40%, var(--tx)); --mdc-icon-size: 20px; }
+.hact ha-icon { color: var(--acc); }
+.hact:hover, .gbtn:hover, .pc:hover, .seg button:hover { background: color-mix(in srgb, var(--acc) 8%, transparent); border-color: color-mix(in srgb, var(--acc) 40%, transparent); }
 .hpic { flex: none; align-self: stretch; display: flex; align-items: flex-end; justify-content: center; width: 72px; padding: 6px 0; }
 .hpic .pic { display: block; width: 100%; height: 100%; object-fit: contain; object-position: center bottom; filter: drop-shadow(0 3px 5px rgba(0,0,0,.16)); }
 .hpic .pic.hang { object-position: center top; }
@@ -143,9 +147,11 @@ ha-icon { display: inline-flex; }
 .nav.bottom { grid-area: bnav; margin: 0 8px 8px; padding: 4px; border-radius: 26px; box-shadow: 0 6px 18px rgba(16,24,40,.10), 0 0 0 1px var(--line); }
 .dark .nav.bottom { box-shadow: 0 6px 18px rgba(0,0,0,.35), 0 0 0 1px var(--line); }
 .ni { all: unset; flex: none; display: flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 12px; border-radius: 22px; font-size: 14px; font-weight: 500; color: var(--sub); cursor: pointer; --mdc-icon-size: 20px; }
-.ni.on { color: var(--acc); font-weight: 600; background: color-mix(in srgb, var(--acc) 14%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 40%, transparent); }
+/* Rooms are tabs (ha-* charter): grey text without outline, the active one in the accent colour and underlined. */
+.ni.on { color: var(--acc); font-weight: 600; background: none; border-radius: 0; box-shadow: inset 0 -2px 0 var(--acc); }
 .nav.left { grid-area: nav; flex-direction: column; align-items: center; width: 76px; padding: 8px 0; overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--line); }
 .nav.left .ni { width: 64px; min-height: 50px; flex-direction: column; justify-content: center; gap: 2px; padding: 4px 2px; border-radius: 14px; font-size: 11px; --mdc-icon-size: 22px; }
+.nav.left .ni.on { border-radius: 0; }
 .nav.left .ni span { max-width: 60px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Large landscape (1000 px wide and more): four columns, bigger tiles and text, a wider rail. */
@@ -209,12 +215,13 @@ ha-icon { display: inline-flex; }
 .stt { flex: 1; min-width: 0; }
 .stt .nm { font-size: 18px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .sub { font-size: 13px; color: var(--sub); }
-.round { all: unset; box-sizing: border-box; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--sub); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; }
+.round { all: unset; box-sizing: border-box; flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; color: var(--sub); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tx) 18%, transparent); cursor: pointer; }
 .btns { display: flex; gap: 8px; }
-.gbtn { all: unset; box-sizing: border-box; flex: 1; min-height: 56px; border-radius: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  font-size: 13px; font-weight: 500; cursor: pointer; color: var(--tx); box-shadow: inset 0 0 0 1px var(--line); background: color-mix(in srgb, var(--idle) 6%, transparent); }
-.gbtn ha-icon { color: var(--acc); }
-.gbtn.on { box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--acc) 60%, transparent); color: var(--acc); }
+.gbtn { all: unset; box-sizing: border-box; flex: 1; min-height: 56px; border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+  font-size: 13px; font-weight: 500; cursor: pointer; color: var(--tx); background: transparent; border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent); }
+.gbtn ha-icon { color: var(--sub); }
+.gbtn.on { border-color: color-mix(in srgb, var(--acc) 60%, transparent); color: color-mix(in srgb, var(--acc) 40%, var(--tx)); }
+.gbtn.on ha-icon { color: var(--acc); }
 .stepper { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .big-val { font-size: 40px; font-weight: 700; line-height: 1; letter-spacing: -.02em; }
 .big-val span { font-size: 20px; font-weight: 600; color: var(--sub); margin-left: 2px; }
@@ -234,9 +241,10 @@ ha-icon { display: inline-flex; }
 .field.col .flabel { width: auto; }
 .pcs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
 .pcs.wrap { flex-wrap: wrap; overflow: visible; }
-.pc { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 14px; border-radius: 22px; font-size: 14px; font-weight: 500;
-  color: var(--tx); box-shadow: inset 0 0 0 1px var(--line); cursor: pointer; --mdc-icon-size: 16px; }
-.pc.on { color: var(--acc); font-weight: 600; background: color-mix(in srgb, var(--acc) 10%, transparent); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--acc) 50%, transparent); }
+.pc { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 13px; border-radius: 18px; font-size: 14px; font-weight: 500;
+  color: var(--tx); background: transparent; border: 1px solid color-mix(in srgb, var(--tx) 18%, transparent); cursor: pointer; --mdc-icon-size: 16px; }
+.pc.on { border-color: color-mix(in srgb, var(--acc) 60%, transparent); color: color-mix(in srgb, var(--acc) 40%, var(--tx)); }
+.pc.on ha-icon { color: var(--acc); }
 .sheet.edit { gap: 8px; padding: 14px 14px 10px; }
 .ehead { display: flex; align-items: flex-start; gap: 10px; }
 .ehead > div { flex: 1; min-width: 0; }
@@ -248,7 +256,9 @@ ha-icon { display: inline-flex; }
 .preview .tile { width: 100%; pointer-events: none; }
 .seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; border-radius: 14px; background: color-mix(in srgb, var(--idle) 9%, transparent); }
 .seg button { all: unset; box-sizing: border-box; min-height: 44px; display: flex; align-items: center; justify-content: center; gap: 6px; border-radius: 11px; font-size: 14px; font-weight: 500; color: var(--sub); cursor: pointer; --mdc-icon-size: 18px; }
-.seg button.on { background: var(--card); color: var(--acc); font-weight: 600; box-shadow: 0 1px 3px rgba(16,24,40,.12), inset 0 0 0 1px color-mix(in srgb, var(--acc) 35%, transparent); }
+.seg button { border: 1px solid transparent; }
+.seg button.on { background: transparent; border-color: color-mix(in srgb, var(--acc) 60%, transparent); color: color-mix(in srgb, var(--acc) 40%, var(--tx)); }
+.seg button.on ha-icon { color: var(--acc); }
 .sws { border-radius: 14px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
 .swr, .swb { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 0 12px; cursor: pointer; color: var(--tx); }
 .swr + .swr, .swd { border-top: 1px solid var(--line); }

@@ -9,7 +9,7 @@ const read = (name) => sources[`${name}.js`] ?? sourceOf(name);
 const NAMES = [
   "WP_I18N", "wpLang", "wpT", "wpNum", "wpLayoutFor", "wpNavFor", "wpRooms", "wpRoomData", "wpKind", "wpCleanName", "wpRoomAlerts",
   "wpPickHero", "wpHeroView", "wpTileView", "wpTapAction", "wpApplyEdit", "wpPatchLovelace", "wpYaml", "wpDashboardPath", "wpSceneFor",
-  "wpBanner", "wpTileHtml", "wpWatched", "wpAreaEntities", "wpSaverOn", "wpHeroHtml", "wpDetailHtml", "wpEditHtml", "wpNavHtml", "wpPicture", "wpPicHtml", "wpSubtype", "wpGuessRoomType", "wpApplyRoomEdit", "customElements",
+  "wpBanner", "wpTileHtml", "wpWatched", "wpAreaEntities", "wpSaverOn", "wpHeroHtml", "wpDetailHtml", "wpEditHtml", "wpNavHtml", "wpPicture", "wpPicHtml", "wpSubtype", "wpGuessRoomType", "wpApplyRoomEdit", "WP_STYLES", "customElements",
 ];
 
 export const load = () => {
