@@ -137,7 +137,7 @@ The visual editor covers every option below except `areas`, `exclude_areas`, `ro
 
 ### Room by room — `rooms` (YAML only)
 
-The key is the area ID. Everything here is also what **Customize** writes from the panel.
+The key is the area ID. The ambient sensor overrides are YAML only. **Customize** writes the other room options from the panel.
 
 ```yaml
 strategy:
@@ -148,6 +148,8 @@ strategy:
       icon: mdi:sofa                # instead of the area icon
       room_type: living             # picture: living, bedroom, kids, kitchen, dining, bathroom, toilets, hallway, entry, office, laundry, garage, none
       hero: climate.living_room     # auto (default), false, or an entity
+      temperature: sensor.lounge_thermometer    # only this sensor for room temperature
+      humidity: [sensor.lounge_humidity, sensor.desk_humidity]  # average these two
       pin: [light.ceiling]          # first, in this order
       hide: [switch.tv_plug]        # left out
       include: [sensor.washer_operation_state]   # added (from another room, without a room, or not detected)
@@ -198,6 +200,8 @@ An administrator's changes are saved to the dashboard at once (the strategy's op
 **The room type.** From the area's name (or icon), else from what is in it: the type with the most hints among its devices' names (a washing machine, an oven, a shower, a TV, a desk, a bed, a wallbox…). `room_type` (or the room settings) sets it.
 
 **Readings.** Temperature, humidity, CO₂ and PM2.5 sensors of the room are averaged (unavailable ones ignored) and feed the header and the hero, never a tile. An appliance's own sensors — oven cavity, fridge, water heater, a device that also has a thermostat or a setpoint — are not taken for the room's air (the same rule as ha-room-card).
+
+Printer sensors (including Bambu Lab) and entities in the room’s `hide` list are excluded from automatic readings. Set `rooms.<area_id>.temperature` or `rooms.<area_id>.humidity` to a sensor ID or a list of IDs to replace that average, even with sensors from another area. Use the same units for all selected sensors. Each setting is independent. Hidden or unavailable readings are skipped. If none remain, the room reading stays empty until a selected sensor reports again. A thermostat tile still shows the thermostat’s own reading.
 
 **Needs a look.** A smoke, gas or CO alarm, a water leak, CO₂ from 1,000 ppm (red from 1,400), an unlocked lock, an open door or window, humidity from 65 % (70 % in a bathroom, toilets or laundry).
 

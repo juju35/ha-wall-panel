@@ -309,3 +309,37 @@ test("room type: hints count once per device", () => {
   add("sensor.fridge_state", "fr");
   assert.equal(W.wpGuessRoomType(hass, hass.areas.r2), "kitchen");
 });
+
+test("printer temperatures and humidity never enter automatic room readings, and hide excludes readings", () => {
+  const hass = makeHass();
+  for (const [id, platform, dc] of [["sensor.chamber", "bambu_lab", "temperature"], ["sensor.ams", "bambu_lab", "humidity"], ["sensor.desk", "mqtt", "temperature"]]) {
+    hass.entities[id] = { area_id: "living_room", platform };
+    hass.states[id] = { state: "0", attributes: { device_class: dc } };
+  }
+  const room = roomOf(hass, "living_room");
+  const config = { rooms: { living_room: { hide: ["sensor.desk"] } } };
+  for (const state of ["0", "55", "unavailable"]) {
+    hass.states["sensor.chamber"].state = state;
+    const { env } = W.wpRoomData(hass, room, config);
+    assert.equal(env.temperature, 21.4);
+    assert.equal(env.humidity, 48);
+  }
+  assert.equal(W.wpRoomData(hass, room).env.temperature, 10.7);
+});
+
+test("per-room readings replace detection independently and watch selected entities outside the area", () => {
+  const hass = makeHass();
+  hass.areas.office = { name: "Office", area_id: "office" };
+  const rooms = { living_room: { temperature: "sensor.bathroom_temperature" }, office: { humidity: ["sensor.bathroom_humidity", "sensor.living_room_humidity", "sensor.living_room_humidity"] } };
+  const config = { rooms };
+  const living = roomOf(hass, "living_room", config);
+  const office = roomOf(hass, "office", config);
+  assert.equal(W.wpRoomData(hass, office, config).env.humidity, 61);
+  assert.ok(W.wpWatched(hass, [living], config).has("sensor.bathroom_temperature"));
+  assert.equal(W.wpRoomData(hass, living, config).env.temperature, 23.8);
+  assert.equal(W.wpRoomData(hass, living, config).env.humidity, 48);
+  hass.states["sensor.bathroom_temperature"].state = "unavailable";
+  assert.equal(W.wpRoomData(hass, living, config).env.temperature, null);
+  rooms.office.hide = ["sensor.bathroom_humidity"];
+  assert.equal(W.wpRoomData(hass, office, config).env.humidity, 48);
+});
