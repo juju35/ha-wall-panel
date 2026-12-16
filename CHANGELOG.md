@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.4.0 - 2026-12-16
+
+### Features
+- Select room temperature and humidity sensors independently in YAML. Automatic readings now exclude printer sensors and respect the room’s `hide` list (#19).
+
 ## 1.3.2 - 2026-12-10
 
 ### Fixes

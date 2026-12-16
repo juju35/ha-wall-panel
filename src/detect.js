@@ -187,6 +187,7 @@ const wpDeviceEntities = (hass) => {
 };
 
 const wpIsApplianceSensor = (hass, id, devEnts) => {
+  if (WP_PRINTER_PLATFORMS.has(hass.entities?.[id]?.platform)) return true;
   const name = hass.states?.[id]?.attributes?.friendly_name;
   if (WP_APPLIANCE_WORDS.test(wpNorm(id)) || WP_APPLIANCE_WORDS.test(wpNorm(name))) return true;
   const dev = hass.entities?.[id]?.device_id;
@@ -244,6 +245,10 @@ const wpAreaEntities = (hass) => {
   return map;
 };
 
+// Explicit sources may be outside the room or absent from the registry (template sensors).
+const WP_AMBIENT = ["temperature", "humidity"];
+const wpSources = (value) => new Set((Array.isArray(value) ? value : [value]).filter((id) => typeof id === "string" && id.startsWith("sensor.")));
+
 // Every entity a screen can show or read, for the listed rooms: their entities (power sensors of plugs included,
 // through their device), what `include`, `group` and `hero` add. An update that changes none of them is skipped.
 const wpWatched = (hass, rooms, config = {}) => {
@@ -253,6 +258,7 @@ const wpWatched = (hass, rooms, config = {}) => {
     for (const id of byArea[r.id] || []) out.add(id);
     const o = config.rooms?.[r.id] || {};
     for (const id of o.include || []) out.add(id);
+    for (const key of WP_AMBIENT) for (const id of wpSources(o[key])) out.add(id);
     for (const m of Object.values(o.group || {})) for (const id of m || []) out.add(id);
     if (typeof o.hero === "string") out.add(o.hero);
   }
@@ -292,7 +298,7 @@ const wpRooms = (hass, config = {}) => {
     ids = Object.keys(areas).sort((a, b) => level(a) - level(b) || (areas[a].name || a).localeCompare(areas[b].name || b));
     if (!config.show_empty_areas) {
       const filled = wpFilledAreas(hass);
-      ids = ids.filter((a) => filled.has(a) || config.rooms?.[a]?.include?.length || config.rooms?.[a]?.show === true);
+      ids = ids.filter((a) => filled.has(a) || config.rooms?.[a]?.include?.length || config.rooms?.[a]?.show === true || WP_AMBIENT.some((key) => wpSources(config.rooms?.[a]?.[key]).size));
     }
     // `room_order`: these rooms first, in this order (the bar reordered from the panel); every other room after them, so
     // an area added later still shows.
@@ -443,16 +449,25 @@ const wpRoomData = (hass, room, config = {}) => {
   const large = new Set(o.large || []);
   const grouped = new Set(Object.values(o.group || {}).flat());
   const env = { temperature: [], humidity: [], co2: [], pm25: [] };
+  const read = (key, id, st) => {
+    if (hide.has(id) || !wpAvailable(st) || !String(st.state ?? "").trim()) return;
+    const value = Number(st.state);
+    if (Number.isFinite(value)) env[key].push(value);
+  };
+  for (const key of WP_AMBIENT) {
+    for (const id of wpSources(o[key])) {
+      const st = hass.states?.[id];
+      const dc = st?.attributes?.device_class;
+      if (!dc || dc === key) read(key, id, st);
+    }
+  }
   const found = [];
   for (const id of wpAreaEntities(hass)[room.id] || []) {
     const st = hass.states?.[id];
     if (!st) continue;
     const dc = st.attributes?.device_class;
     if (id.startsWith("sensor.") && WP_ENV_DC[dc] && !hass.entities?.[id]?.entity_category) {
-      if (wpAvailable(st) && !wpIsApplianceSensor(hass, id, devEnts)) {
-        const v = Number(st.state);
-        if (Number.isFinite(v)) env[WP_ENV_DC[dc]].push(v);
-      }
+      if ((!WP_AMBIENT.includes(dc) || o[dc] == null) && !wpIsApplianceSensor(hass, id, devEnts)) read(WP_ENV_DC[dc], id, st);
       continue;
     }
     const kind = wpKind(hass, id);
