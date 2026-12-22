@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.0 - 2026-12-22
+
+### Features
+- Add detail to the wall panel sky in the illustrated header.
+
 ## 1.4.0 - 2026-12-16
 
 ### Features

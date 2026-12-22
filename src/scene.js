@@ -176,7 +176,7 @@ const rcSceneEnv = (s, n) => {
     ? '<circle cx="28" cy="11" r="7" fill="#ffb02e"/>'
     : n
       ? '<circle cx="28" cy="10" r="3" fill="#f3eed2"/>'
-      : '<circle cx="28" cy="11" r="4" fill="#ffd65a"/>';
+      : '<circle cx="28" cy="11" r="4" fill="#ffd65a"/><g transform="translate(28 11) scale(0.4)"><path d="M0 -12v-4M0 12v4M-12 0h-4M12 0h4M-8.5 -8.5l-2.8 -2.8M8.5 -8.5l2.8 -2.8M-8.5 8.5l-2.8 2.8M8.5 8.5l2.8 2.8" fill="none" stroke="#ffb512" stroke-width="2.2" stroke-linecap="round"/><path d="M-7 -3Q-5 -8 1 -8" fill="none" stroke="#fff5bf" stroke-linecap="round" stroke-width="1.5"/></g>';
   const snow =
     fx === "cold"
       ? `<g fill="#fff">${[
@@ -303,7 +303,7 @@ const rcSceneHouse = (s, n) => {
         [188, 30],
         [70, 30],
       ])}<circle cx="70" cy="14" r="5.5" fill="#f3eed2"/><circle cx="72.5" cy="12" r="4.5" fill="${RC_WALLS.none[1]}"/>`
-    : `<circle cx="70" cy="14" r="9" fill="#ffd65a" opacity=".28"/><circle cx="70" cy="14" r="6" fill="#ffd65a"/><g fill="#fff" opacity=".9">${[
+    : `<circle cx="70" cy="14" r="9" fill="#ffd65a" opacity=".28"/><circle cx="70" cy="14" r="6" fill="#ffd65a"/><g transform="translate(70 14) scale(0.6)"><path d="M0 -12v-4M0 12v4M-12 0h-4M12 0h4M-8.5 -8.5l-2.8 -2.8M8.5 -8.5l2.8 -2.8M-8.5 8.5l-2.8 2.8M8.5 8.5l2.8 2.8" fill="none" stroke="#ffb512" stroke-width="2.2" stroke-linecap="round"/><path d="M-7 -3Q-5 -8 1 -8" fill="none" stroke="#fff5bf" stroke-linecap="round" stroke-width="1.5"/></g><g fill="#fff" opacity=".9">${[
         [40, 16, 0.9],
         [196, 10, 0.6],
       ]
