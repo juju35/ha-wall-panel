@@ -12,8 +12,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "check": "node scripts/build.mjs && node --check dist/ha-wall-panel.js",
+    "build": "node scripts/build.mjs && node scripts/minify.mjs",
+    "check": "npm run build && node --check dist/ha-wall-panel.js",
     "test": "node --test test/*.test.mjs",
     "screenshots": "npm run build && node scripts/screenshots/rooms.mjs && node scripts/screenshots/animations.mjs && node scripts/screenshots/stability.mjs"
   },
@@ -21,6 +21,7 @@
   "devDependencies": {
     "@mdi/js": "^7.4.47",
     "acorn": "^8.19.0",
+    "esbuild": "^0.28.2",
     "playwright": "^1.64.1"
   }
 }
