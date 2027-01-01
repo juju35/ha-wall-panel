@@ -125,7 +125,7 @@ The visual editor covers every option below except `areas`, `exclude_areas`, `ro
 | `kiosk` | `true` | Hide Home Assistant's toolbar and sidebar while the panel is shown (never in edit mode; `?kiosk=0` in the address turns it off) |
 | `hero` | `auto` | The hero tile of every room: `auto`, or `false` for none (per room: `rooms.<area>.hero`) |
 | `text_size` | `normal` | `large`: bigger names and states, taller tiles |
-| `animations` | `true` | `false`: the header scenes stand still (less work for the panel's CPU; they also stop when the system asks for reduced motion) |
+| `animations` | `true` | `false`: nothing moves, neither the scenes nor the pictures, the tiles and the switches (less work for the panel's CPU; they also stop when the system asks for reduced motion) |
 | `screensaver` | `night` | After `idle_return`: `night` shows the screensaver while Home Assistant's dark theme is on, `always` whatever the theme, `false` never |
 | `show_empty_areas` | `false` | `true`: also list the areas with nothing to show (no tile, no reading). Areas listed in `areas`, and rooms given entities with `include`, always show |
 | `pixel_shift` | `true` | Burn-in protection: the whole screen moves by 2 px every 5 minutes, around a small square; `false` keeps it still |
