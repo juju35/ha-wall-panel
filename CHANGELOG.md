@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.5.1 - 2027-01-01
+
+### Fixes
+- **`animations: false`** stops everything that moves in the card: the tiles, the switches and the night screensaver too, not only the scenes and the pictures.
 
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.

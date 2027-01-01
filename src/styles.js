@@ -291,7 +291,8 @@ ha-icon { display: inline-flex; }
 .efoot .meta { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .efoot .sp { flex: 1; }
 .link { all: unset; display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--acc); cursor: pointer; --mdc-icon-size: 18px; }
-/* animations: false — the header scenes stand still (always-on panels: no repaint every frame). */
-.still .rscene * { animation: none !important; }
+/* animations: false — nothing moves (always-on panels: no repaint every frame). */
+.still *, .still *::before, .still *::after { animation: none !important; transition: none !important; }
+.still :is(.tile, .chip):active { transform: none; }
 @media (prefers-reduced-motion: reduce) { .tile, .chip, .sw, .sw::after { transition: none; } .tile:active, .chip:active { transform: none; } .saver { animation: none; } }
 `;
